@@ -1,0 +1,13 @@
+cabal-version:      3.0
+name:               cverity
+version:            0.1.0.0
+build-type:         Simple
+synopsis:           Experimental C compiler for static verification
+extra-doc-files:    README.md
+
+executable cverity
+    main-is:          Main.hs
+    hs-source-dirs:   app
+    default-language: GHC2024
+    ghc-options:      -Wall
+    build-depends:    base >= 4.20 && < 4.22

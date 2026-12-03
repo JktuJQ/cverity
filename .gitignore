@@ -1,0 +1,24 @@
+# Development environment
+/.direnv/
+/result
+/result-*
+/.idea/
+/.vscode/
+
+# Haskell
+/dist/
+/dist-newstyle/
+/cabal.project.local
+/cabal.project.local~
+*.hi
+*.dyn_hi
+*.dyn_o
+*.prof
+*.hp
+*.aux
+*.log
+
+# Build artifacts
+/build/
+*.o
+*.out
