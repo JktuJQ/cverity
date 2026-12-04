@@ -2,12 +2,69 @@ cabal-version:      3.0
 name:               cverity
 version:            0.1.0.0
 build-type:         Simple
-synopsis:           Experimental C compiler for static verification
+
+author:             JktuJQ
+maintainer:         odmamontov@gmail.com
+
+homepage:           https://github.com/JktuJQ/cverity
 extra-doc-files:    README.md
 
-executable cverity
-    main-is:          Main.hs
-    hs-source-dirs:   app
+license:            MIT
+license-file:       LICENSE
+
+synopsis:           Experimental C compiler for static verification
+description:
+    Cverity is an experimental C compiler written in Haskell
+    with an LLVM backend, focused on static verification and proof-guided optimization.
+    It aims to infer refinement types, memory safety properties,
+    and function contracts while preserving compatibility with standard C syntax.
+    Proven properties are used both to detect undefined behavior
+    and to enable more aggressive compiler optimizations.
+category:           Language
+
+
+source-repository head
+  type:     git
+  location: https://github.com/JktuJQ/cverity
+
+common warnings
+    ghc-options: -Wall
+
+library cverity-core
+    import:           warnings
     default-language: GHC2024
-    ghc-options:      -Wall
+
+    hs-source-dirs:   src
+    exposed-modules:  Cverity.Syntax.AST
+                    , Cverity.Syntax.Parse
+                    , Cverity.Syntax.Parse.Internal
+                    , Cverity.Syntax.Parse.Lexer
+
     build-depends:    base >= 4.20 && < 4.22
+                    , megaparsec >= 9.8 && < 9.9
+                    , text >= 2.0 && < 2.2
+
+executable cverity
+    import:           warnings
+    default-language: GHC2024
+
+    hs-source-dirs:   app
+    main-is:          Main.hs
+
+    build-depends:    cverity-core
+                    , base >= 4.20 && < 4.22
+
+test-suite cverity-test
+    import:           warnings
+    default-language: GHC2024
+
+    hs-source-dirs:   test
+    main-is:          Main.hs
+    type:             exitcode-stdio-1.0
+
+    build-depends:    cverity-core
+                    , base >= 4.20 && < 4.22
+                    , megaparsec >= 9.8
+
+                    , tasty >= 1.5 && < 1.6
+                    , tasty-hunit >= 0.10 && < 0.11
