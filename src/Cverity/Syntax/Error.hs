@@ -1,4 +1,4 @@
-module Cverity.Syntax.Parse.Error
+module Cverity.Syntax.Error
     ( Error
     ) where
 

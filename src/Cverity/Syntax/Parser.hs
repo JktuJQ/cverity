@@ -1,11 +1,11 @@
-module Cverity.Syntax.Parse
+module Cverity.Syntax.Parser
     ( parseExpression
     ) where
 
 import Cverity.Syntax.AST (Expr)
-import Cverity.Syntax.Parse.Error (Error)
-import Cverity.Syntax.Parse.Lexer (sc)
-import Cverity.Syntax.Parse.Parser.Expression (expression)
+import Cverity.Syntax.Error (Error)
+import Cverity.Syntax.Lexer (sc)
+import Cverity.Syntax.Parser.Expression (expression)
 import Data.Text (Text)
 import Text.Megaparsec (ParseErrorBundle, eof, runParser)
 
