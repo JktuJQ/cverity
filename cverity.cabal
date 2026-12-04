@@ -36,12 +36,19 @@ library cverity-core
 
     hs-source-dirs:   src
     exposed-modules:  Cverity.Syntax.AST
+                    , Cverity.Syntax.AST.Expression
+                    , Cverity.Syntax.AST.Literal
+                    , Cverity.Syntax.AST.Operator
+
                     , Cverity.Syntax.Parse
-                    , Cverity.Syntax.Parse.Internal
+                    , Cverity.Syntax.Parse.Common
+                    , Cverity.Syntax.Parse.Error
                     , Cverity.Syntax.Parse.Lexer
+                    , Cverity.Syntax.Parse.Parser.Expression
 
     build-depends:    base >= 4.20 && < 4.22
                     , megaparsec >= 9.8 && < 9.9
+                    , parser-combinators >= 1.3 && < 1.4
                     , text >= 2.0 && < 2.2
 
 executable cverity
