@@ -1,16 +1,25 @@
 module Cverity.Syntax.AST.Literal
-    ( IntegerBase (..)
+    ( digitValue
+    , IntegerBase (..)
     , integerRadix
+    , integerDigitValue
     , IntegerLength (..)
     , IntegerSuffix (..)
     , IntegerLiteral (..)
     , FloatingBase (..)
     , floatingRadix
+    , floatingDigitValue
     , floatingExponentPerDigit
     , FloatingSuffix (..)
     , FloatingLiteral (..)
+    , QuotedCharacter (..)
     , Literal (..)
     ) where
+
+import Data.Char (digitToInt)
+
+digitValue :: Integer -> [Char] -> Integer
+digitValue radix = foldl' (\value digit -> value * radix + toInteger (digitToInt digit)) 0
 
 data IntegerBase
     = Binary
@@ -24,6 +33,9 @@ integerRadix Binary = 2
 integerRadix Octal = 8
 integerRadix Decimal = 10
 integerRadix Hexadecimal = 16
+
+integerDigitValue :: IntegerBase -> [Char] -> Integer
+integerDigitValue = digitValue . integerRadix
 
 data IntegerLength
     = DefaultLength
@@ -46,6 +58,9 @@ floatingRadix :: FloatingBase -> Integer
 floatingRadix DecimalFloating = 10
 floatingRadix HexadecimalFloating = 16
 
+floatingDigitValue :: FloatingBase -> [Char] -> Integer
+floatingDigitValue = digitValue . floatingRadix
+
 floatingExponentPerDigit :: FloatingBase -> Integer
 floatingExponentPerDigit DecimalFloating = 1
 floatingExponentPerDigit HexadecimalFloating = 4
@@ -65,7 +80,14 @@ data IntegerLiteral = IntegerConstant IntegerBase Integer IntegerSuffix
 data FloatingLiteral = FloatingConstant FloatingBase Integer Integer FloatingSuffix
     deriving (Eq, Show)
 
+data QuotedCharacter
+    = SourceCharacter Char
+    | SimpleEscape Char
+    | NumericEscape Integer
+    deriving (Eq, Show)
+
 data Literal
     = IntegerLiteral IntegerLiteral
     | FloatingLiteral FloatingLiteral
+    | CharacterLiteral QuotedCharacter
     deriving (Eq, Show)

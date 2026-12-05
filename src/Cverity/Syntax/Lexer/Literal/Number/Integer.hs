@@ -14,10 +14,10 @@ import Cverity.Syntax.AST.Literal
     , IntegerLength (..)
     , IntegerLiteral (..)
     , IntegerSuffix (..)
-    , integerRadix
+    , integerDigitValue
     )
 import Cverity.Syntax.Common (Parser)
-import Cverity.Syntax.Lexer.Literal.Number.Digits (digitSequence, digitValue)
+import Cverity.Syntax.Lexer.Literal.Number.Digits (digitSequence)
 
 binary :: Parser (IntegerBase, [Char])
 binary = do
@@ -44,14 +44,14 @@ hexadecimal = do
 
 longSuffix :: Parser IntegerLength
 longSuffix = do
-    first <- oneOf ("lL" :: String)
+    first <- oneOf ['l', 'L']
     second <- optional (char first)
     return $ case second of
         Just _ -> LongLong
         Nothing -> Long
 
 unsignedSuffix :: Parser Bool
-unsignedSuffix = True <$ oneOf ("uU" :: String)
+unsignedSuffix = True <$ oneOf ['u', 'U']
 
 integerSuffix :: Parser IntegerSuffix
 integerSuffix =
@@ -64,4 +64,4 @@ integer :: Parser IntegerLiteral
 integer = do
     (base, digits) <- decimal <|> hexadecimal <|> binary <|> octal
     suffix <- integerSuffix
-    return (IntegerConstant base (digitValue (integerRadix base) digits) suffix)
+    return (IntegerConstant base (integerDigitValue base digits) suffix)

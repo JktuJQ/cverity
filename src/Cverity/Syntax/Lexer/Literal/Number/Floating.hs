@@ -14,13 +14,15 @@ import Cverity.Syntax.AST.Literal
     ( FloatingBase (..)
     , FloatingLiteral (..)
     , FloatingSuffix (..)
+    , IntegerBase (Decimal)
+    , floatingDigitValue
     , floatingExponentPerDigit
-    , floatingRadix
+    , integerDigitValue
     )
 import Cverity.Syntax.Common (Parser)
-import Cverity.Syntax.Lexer.Literal.Number.Digits (digitSequence, digitValue)
+import Cverity.Syntax.Lexer.Literal.Number.Digits (digitSequence)
 
-floatingMarker :: String -> [Char] -> Parser Char
+floatingMarker :: [Char] -> [Char] -> Parser Char
 floatingMarker exponentMarkers whole =
     case whole of
         [] -> char '.'
@@ -36,23 +38,23 @@ fractionalDigits digit whole marker = do
 
 exponentValue :: Parser Integer
 exponentValue = do
-    sign <- optional (oneOf ("+-" :: String))
+    sign <- optional (oneOf ['+', '-'])
     digits <- digitSequence digitChar digitChar
-    let magnitude = digitValue 10 digits
+    let magnitude = integerDigitValue Decimal digits
     return (if sign == Just '-' then negate magnitude else magnitude)
 
 floatingExponent :: FloatingBase -> Char -> Parser Integer
 floatingExponent base marker =
     case (base, marker) of
-        (DecimalFloating, '.') -> fromMaybe 0 <$> optional (oneOf ("eE" :: String) *> exponentValue)
-        (HexadecimalFloating, '.') -> oneOf ("pP" :: String) *> exponentValue
+        (DecimalFloating, '.') -> fromMaybe 0 <$> optional (oneOf ['e', 'E'] *> exponentValue)
+        (HexadecimalFloating, '.') -> oneOf ['p', 'P'] *> exponentValue
         _ -> exponentValue
 
 floatingSuffix :: FloatingBase -> Parser FloatingSuffix
 floatingSuffix base = do
     let commonSuffix =
-            FloatSuffix <$ oneOf ("fF" :: String)
-                <|> LongDoubleSuffix <$ oneOf ("lL" :: String)
+            FloatSuffix <$ oneOf ['f', 'F']
+                <|> LongDoubleSuffix <$ oneOf ['l', 'L']
                 <|> return DefaultFloating
     case base of
         DecimalFloating ->
@@ -65,8 +67,8 @@ floatingSuffix base = do
 floatingWith :: FloatingBase -> Parser FloatingLiteral
 floatingWith base = do
     let (prefix, digit, exponentMarkers) = case base of
-            DecimalFloating -> (return (), digitChar, "eE")
-            HexadecimalFloating -> (() <$ (string "0x" <|> string "0X"), hexDigitChar, "pP")
+            DecimalFloating -> (return (), digitChar, ['e', 'E'])
+            HexadecimalFloating -> (() <$ (string "0x" <|> string "0X"), hexDigitChar, ['p', 'P'])
     (whole, marker) <- try $ do
         prefix
         whole <- fromMaybe [] <$> optional (digitSequence digit digit)
@@ -76,7 +78,7 @@ floatingWith base = do
     fraction <- fractionalDigits digit whole marker
     power <- floatingExponent base marker
     suffix <- floatingSuffix base
-    let coefficient = digitValue (floatingRadix base) (whole ++ fraction)
+    let coefficient = floatingDigitValue base (whole ++ fraction)
     let adjustedPower = power - floatingExponentPerDigit base * toInteger (length fraction)
     return (FloatingConstant base coefficient adjustedPower suffix)
 
