@@ -40,13 +40,19 @@ library cverity-core
                     , Cverity.Syntax.AST.Literal
                     , Cverity.Syntax.AST.Operator
 
-                    , Cverity.Syntax.Parser
                     , Cverity.Syntax.Common
                     , Cverity.Syntax.Error
+
                     , Cverity.Syntax.Lexer
                     , Cverity.Syntax.Lexer.Literal
                     , Cverity.Syntax.Lexer.Literal.Number
+
+                    , Cverity.Syntax.Parser
                     , Cverity.Syntax.Parser.Expression
+
+    other-modules:    Cverity.Syntax.Lexer.Literal.Number.Digits
+                    , Cverity.Syntax.Lexer.Literal.Number.Floating
+                    , Cverity.Syntax.Lexer.Literal.Number.Integer
 
     build-depends:    base >= 4.20 && < 4.22
                     , parser-combinators >= 1.3 && < 1.4

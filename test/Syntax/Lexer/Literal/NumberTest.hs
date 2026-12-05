@@ -17,12 +17,16 @@ import Test.Tasty.Hedgehog (testPropertyNamed)
 import Text.Megaparsec (eof, errorBundlePretty, runParser)
 
 import Cverity.Syntax.AST.Literal
-    ( IntegerBase (..)
+    ( FloatingBase (..)
+    , FloatingLiteral (..)
+    , FloatingSuffix (..)
+    , IntegerBase (..)
     , IntegerLength (..)
+    , IntegerLiteral (..)
     , IntegerSuffix (..)
     , Literal (..)
     )
-import Cverity.Syntax.Lexer.Literal.Number (integer)
+import Cverity.Syntax.Lexer.Literal.Number (number)
 
 separateDigits :: String -> Gen String
 separateDigits [] = pure []
@@ -68,13 +72,13 @@ validLiterals = withTests 300 $ property $ do
     (suffix, spelling) <- forAll genSuffix
     let source = prefix <> digits <> spelling
     annotate source
-    case runParser (integer <* eof) "<literal>" (Text.pack source) of
+    case runParser (number <* eof) "<literal>" (Text.pack source) of
         Left err -> annotate (errorBundlePretty err) >> failure
-        Right literal -> literal === IntegerLiteral base value suffix
+        Right literal -> literal === IntegerLiteral (IntegerConstant base value suffix)
 
 invalidLiterals :: Property
 invalidLiterals = withTests 300 $ property $ do
-    (_, _, prefix, digits) <- forAll genDigits
+    (_, value, prefix, digits) <- forAll genDigits
     source <-
         forAll $
             Gen.element
@@ -84,9 +88,9 @@ invalidLiterals = withTests 300 $ property $ do
                 , prefix <> digits <> "UU"
                 , prefix <> digits <> "lL"
                 , "0b" <> digits <> "2"
-                , "0" <> digits <> "8"
+                , "0" <> show value <> "8"
                 ]
-    case runParser (integer <* eof) "<literal>" (Text.pack source) of
+    case runParser (number <* eof) "<literal>" (Text.pack source) of
         Left _ -> pure ()
         Right literal -> annotate (show literal) >> failure
 
@@ -98,5 +102,89 @@ integerTests =
         , testPropertyNamed "Rejects malformed literals" "invalidLiterals" invalidLiterals
         ]
 
+genFloatingDigits :: Integer -> Gen (Integer, String, Int)
+genFloatingDigits radix = do
+    value <- Gen.integral (Range.linear 0 (2 ^ (64 :: Int)))
+    leadingZeros <- Gen.int (Range.linear 0 3)
+    let digits = replicate leadingZeros '0' <> showIntAtBase radix intToDigit value ""
+    spelling <- separateDigits digits
+    return (value, spelling, length digits)
+
+genFloatingSuffix :: FloatingBase -> Gen (FloatingSuffix, String)
+genFloatingSuffix base = do
+    let common = [(DefaultFloating, ""), (FloatSuffix, "f"), (FloatSuffix, "F"), (LongDoubleSuffix, "L")]
+    case base of
+        DecimalFloating ->
+            Gen.element (common <> [(Decimal32Suffix, "df"), (Decimal64Suffix, "DD"), (Decimal128Suffix, "dl")])
+        HexadecimalFloating -> Gen.element common
+
+genFloatingLiteral :: FloatingBase -> Gen (String, FloatingLiteral)
+genFloatingLiteral base = do
+    let (radix, exponentPerDigit) = case base of
+            DecimalFloating -> (10, 1)
+            HexadecimalFloating -> (16, 4)
+    (whole, wholeSpelling, _) <- genFloatingDigits radix
+    (fraction, fractionSpelling, places) <- genFloatingDigits radix
+    (significandSpelling, coefficient, fractionLength, hasPoint) <-
+        Gen.element
+            [ (wholeSpelling, whole, 0, False)
+            , (wholeSpelling <> ".", whole, 0, True)
+            , ("." <> fractionSpelling, fraction, places, True)
+            , (wholeSpelling <> "." <> fractionSpelling, whole * radix ^ places + fraction, places, True)
+            ]
+    (magnitude, exponentDigits, _) <- genFloatingDigits 10
+    (sign, power) <- Gen.element [("", magnitude), ("+", magnitude), ("-", negate magnitude)]
+    (prefix, exponentSpelling, explicitPower) <- case base of
+        DecimalFloating -> do
+            marker <- Gen.element ["e", "E"]
+            let withExponent = ("", marker <> sign <> exponentDigits, power)
+            if hasPoint then Gen.element [withExponent, ("", "", 0)] else return withExponent
+        HexadecimalFloating -> do
+            prefix <- Gen.element ["0x", "0X"]
+            marker <- Gen.element ["p", "P"]
+            return (prefix, marker <> sign <> exponentDigits, power)
+    (suffix, suffixSpelling) <- genFloatingSuffix base
+    let adjustedPower = explicitPower - exponentPerDigit * toInteger fractionLength
+    return
+        ( prefix <> significandSpelling <> exponentSpelling <> suffixSpelling
+        , FloatingConstant base coefficient adjustedPower suffix
+        )
+
+validFloatingLiterals :: FloatingBase -> Property
+validFloatingLiterals base = withTests 300 $ property $ do
+    (source, expected) <- forAll (genFloatingLiteral base)
+    case runParser (number <* eof) "<literal>" (Text.pack source) of
+        Left err -> annotate (errorBundlePretty err) >> failure
+        Right literal -> literal === FloatingLiteral expected
+
+invalidFloatingLiterals :: Property
+invalidFloatingLiterals = withTests 300 $ property $ do
+    (_, digits, _) <- forAll (genFloatingDigits 10)
+    source <-
+        forAll $
+            Gen.element
+                [ digits <> "e+"
+                , digits <> ".'0"
+                , "0x" <> digits <> ".0"
+                , "0x" <> digits <> "p-"
+                , "0x" <> digits <> "p0df"
+                , "0b1." <> digits
+                ]
+    case runParser (number <* eof) "<literal>" (Text.pack source) of
+        Left _ -> return ()
+        Right literal -> annotate (show literal) >> failure
+
+floatingTests :: TestTree
+floatingTests =
+    testGroup
+        "Floating literals"
+        [ testPropertyNamed "Accepts decimal literals" "decimalFloatingLiterals" (validFloatingLiterals DecimalFloating)
+        , testPropertyNamed
+            "Accepts hexadecimal literals"
+            "hexadecimalFloatingLiterals"
+            (validFloatingLiterals HexadecimalFloating)
+        , testPropertyNamed "Rejects malformed literals" "invalidFloatingLiterals" invalidFloatingLiterals
+        ]
+
 tests :: TestTree
-tests = testGroup "Numbers" [integerTests]
+tests = testGroup "Numbers" [integerTests, floatingTests]

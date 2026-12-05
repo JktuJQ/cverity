@@ -4,7 +4,7 @@ module Cverity.Syntax.Lexer.Literal
 
 import Cverity.Syntax.AST.Literal (Literal)
 import Cverity.Syntax.Common (Parser)
-import Cverity.Syntax.Lexer.Literal.Number (integer)
+import Cverity.Syntax.Lexer.Literal.Number (number)
 
 literal :: Parser Literal
-literal = integer
+literal = number
