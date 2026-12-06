@@ -2,7 +2,7 @@ module Cverity.Syntax.Lexer.Literal where
 
 import Control.Applicative ((<|>))
 
-import Cverity.Syntax.AST.Literal (Literal)
+import Cverity.Syntax.AST.Expression.Literal (Literal)
 import Cverity.Syntax.Common (Parser)
 import Cverity.Syntax.Lexer.Literal.Bool (booleanLiteral)
 import Cverity.Syntax.Lexer.Literal.Character (characterLiteral)

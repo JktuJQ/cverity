@@ -1,9 +1,10 @@
 module Cverity.Syntax.AST.Expression where
 
-import Cverity.Syntax.AST.Literal (Literal)
-import Cverity.Syntax.AST.Operator (BinaryOperator)
+import Cverity.Syntax.AST.Expression.Literal (Literal)
+import Cverity.Syntax.AST.Expression.Operator (BinaryOperator, UnaryOperator)
 
-data Expr
+data Expression
     = Literal Literal
-    | ApplyBinary BinaryOperator Expr Expr
+    | UnaryExpression UnaryOperator Expression
+    | BinaryExpression BinaryOperator Expression Expression
     deriving (Eq, Show)

@@ -1,11 +1,13 @@
 module Cverity.Syntax.Parser where
 
-import Cverity.Syntax.AST.Expression (Expr)
+import Data.Text (Text)
+
+import Text.Megaparsec (ParseErrorBundle, eof, runParser)
+
+import Cverity.Syntax.AST.Expression (Expression)
 import Cverity.Syntax.Error (Error)
 import Cverity.Syntax.Lexer (sc)
 import Cverity.Syntax.Parser.Expression (expression)
-import Data.Text (Text)
-import Text.Megaparsec (ParseErrorBundle, eof, runParser)
 
-parseExpression :: FilePath -> Text -> Either (ParseErrorBundle Text Error) Expr
+parseExpression :: FilePath -> Text -> Either (ParseErrorBundle Text Error) Expression
 parseExpression = runParser (sc *> expression <* eof)

@@ -2,12 +2,14 @@
 
 module Cverity.Syntax.Lexer where
 
-import Cverity.Syntax.Common (Parser)
 import Data.Char (isAlphaNum, isMark)
 import Data.Text (Text)
+
 import Text.Megaparsec (notFollowedBy, satisfy, try)
 import Text.Megaparsec.Char (space1, string)
 import Text.Megaparsec.Char.Lexer qualified as L
+
+import Cverity.Syntax.Common (Parser)
 
 sc :: Parser ()
 sc = L.space space1 (L.skipLineComment "//") (L.skipBlockComment "/*" "*/")

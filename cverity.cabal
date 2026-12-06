@@ -37,8 +37,8 @@ library cverity-core
     hs-source-dirs:   src
     exposed-modules:  Cverity.Syntax.AST
                     , Cverity.Syntax.AST.Expression
-                    , Cverity.Syntax.AST.Literal
-                    , Cverity.Syntax.AST.Operator
+                    , Cverity.Syntax.AST.Expression.Literal
+                    , Cverity.Syntax.AST.Expression.Operator
 
                     , Cverity.Syntax.Common
                     , Cverity.Syntax.Error
@@ -56,6 +56,9 @@ library cverity-core
 
                     , Cverity.Syntax.Parser
                     , Cverity.Syntax.Parser.Expression
+                    , Cverity.Syntax.Parser.Expression.Literal
+                    , Cverity.Syntax.Parser.Expression.Operator
+                    , Cverity.Syntax.Parser.Expression.Primary
 
     build-depends:    base >= 4.20 && < 4.22
                     , megaparsec >= 9.8 && < 9.9
@@ -83,6 +86,7 @@ test-suite cverity-test
                     , Syntax.Lexer.Literal.NullptrTest
                     , Syntax.Lexer.Literal.NumberTest
                     , Syntax.Lexer.Literal.StringTest
+                    , Syntax.Parser.ExpressionTest
     type:             exitcode-stdio-1.0
 
     build-depends:    cverity-core

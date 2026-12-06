@@ -1,4 +1,4 @@
-module Cverity.Syntax.AST.Literal where
+module Cverity.Syntax.AST.Expression.Literal where
 
 import Data.Char (digitToInt)
 

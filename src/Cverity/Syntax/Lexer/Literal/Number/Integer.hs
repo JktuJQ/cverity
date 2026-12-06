@@ -7,7 +7,7 @@ import Control.Applicative.Permutations (runPermutation, toPermutationWithDefaul
 import Text.Megaparsec (notFollowedBy, oneOf)
 import Text.Megaparsec.Char (binDigitChar, char, digitChar, hexDigitChar, octDigitChar, string)
 
-import Cverity.Syntax.AST.Literal
+import Cverity.Syntax.AST.Expression.Literal
     ( IntegerBase (..)
     , IntegerLength (..)
     , IntegerLiteral (..)

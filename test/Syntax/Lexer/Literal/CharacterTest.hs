@@ -15,7 +15,7 @@ import Test.Tasty (TestTree, testGroup)
 import Test.Tasty.Hedgehog (testPropertyNamed)
 import Text.Megaparsec (eof, errorBundlePretty, runParser)
 
-import Cverity.Syntax.AST.Literal
+import Cverity.Syntax.AST.Expression.Literal
     ( CharacterLiteral (CharacterConstant)
     , EncodingPrefix (..)
     , Literal (..)
@@ -79,8 +79,19 @@ invalidCharacters =
         property $
             traverse_
                 reject
-                [ "''", "'''", "'a", "'\\q'", "'\\'", "'\\x'", "'\n'", "'\r'"
-                , "u8'ab'", "u'ab'", "U'ab'", "'\\u123'", "'\\U0000123'"
+                [ "''"
+                , "'''"
+                , "'a"
+                , "'\\q'"
+                , "'\\'"
+                , "'\\x'"
+                , "'\n'"
+                , "'\r'"
+                , "u8'ab'"
+                , "u'ab'"
+                , "U'ab'"
+                , "'\\u123'"
+                , "'\\U0000123'"
                 ]
   where
     reject source = do

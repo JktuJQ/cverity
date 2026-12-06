@@ -6,7 +6,7 @@ import Data.List (nub)
 import Text.Megaparsec (satisfy, try)
 import Text.Megaparsec.Char (char)
 
-import Cverity.Syntax.AST.Literal
+import Cverity.Syntax.AST.Expression.Literal
     ( Literal (StringLiteral)
     , QuotedCharacter (SourceCharacter)
     , StringLiteral (StringConstant)

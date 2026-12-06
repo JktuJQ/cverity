@@ -8,7 +8,7 @@ import Data.Maybe (fromMaybe)
 import Text.Megaparsec (oneOf, try)
 import Text.Megaparsec.Char (char, digitChar, hexDigitChar, string)
 
-import Cverity.Syntax.AST.Literal
+import Cverity.Syntax.AST.Expression.Literal
     ( FloatingBase (..)
     , FloatingLiteral (..)
     , FloatingSuffix (..)

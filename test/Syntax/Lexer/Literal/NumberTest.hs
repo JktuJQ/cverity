@@ -16,7 +16,7 @@ import Test.Tasty.Hedgehog (testPropertyNamed)
 
 import Text.Megaparsec (eof, errorBundlePretty, runParser)
 
-import Cverity.Syntax.AST.Literal
+import Cverity.Syntax.AST.Expression.Literal
     ( FloatingBase (..)
     , FloatingLiteral (..)
     , FloatingSuffix (..)

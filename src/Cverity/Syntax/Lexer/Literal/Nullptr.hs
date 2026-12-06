@@ -2,7 +2,7 @@
 
 module Cverity.Syntax.Lexer.Literal.Nullptr where
 
-import Cverity.Syntax.AST.Literal (Literal (NullptrLiteral))
+import Cverity.Syntax.AST.Expression.Literal (Literal (NullptrLiteral))
 import Cverity.Syntax.Common (Parser)
 import Cverity.Syntax.Lexer (keyword)
 
