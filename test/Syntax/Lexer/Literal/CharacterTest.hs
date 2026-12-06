@@ -32,7 +32,7 @@ checkCharacter body expected = do
     annotate source
     case runParser (characterLiteral <* eof) "<character>" (Text.pack source) of
         Left err -> annotate (errorBundlePretty err) >> failure
-        Right result -> result === CharacterLiteral (CharacterConstant prefix expected)
+        Right result -> result === CharacterLiteral (CharacterConstant prefix [expected])
 
 ordinaryCharacters :: Property
 ordinaryCharacters = property $ do
@@ -54,11 +54,34 @@ numericEscapes = property $ do
     checkCharacter ("\\" <> showOct octal "") (NumericEscape octal)
     checkCharacter ("\\x" <> showHex hexadecimal "") (NumericEscape hexadecimal)
 
+universalNames :: Property
+universalNames = property $ do
+    checkCharacter "\\u0041" (UniversalCharacterName 0x41)
+    checkCharacter "\\U00000041" (UniversalCharacterName 0x41)
+
+multicharacterConstants :: Property
+multicharacterConstants = withTests 1 $ property $ do
+    let check (source, prefix, content) = do
+            annotate (show source)
+            case runParser (characterLiteral <* eof) "<character>" source of
+                Left err -> annotate (errorBundlePretty err) >> failure
+                Right result -> result === CharacterLiteral (CharacterConstant prefix content)
+    traverse_
+        check
+        [ ("'ab'", Nothing, [SourceCharacter 'a', SourceCharacter 'b'])
+        , ("L'\\1234'", Just Wide, [NumericEscape 0o123, SourceCharacter '4'])
+        , ("'\\u0041B'", Nothing, [UniversalCharacterName 0x41, SourceCharacter 'B'])
+        ]
+
 invalidCharacters :: Property
 invalidCharacters =
     withTests 1 $
         property $
-            traverse_ reject ["''", "'''", "'ab'", "'a", "'\\q'", "'\\'", "'\\x'", "'\\1234'", "'\n'", "'\r'"]
+            traverse_
+                reject
+                [ "''", "'''", "'a", "'\\q'", "'\\'", "'\\x'", "'\n'", "'\r'"
+                , "u8'ab'", "u'ab'", "U'ab'", "'\\u123'", "'\\U0000123'"
+                ]
   where
     reject source = do
         annotate (show source)
@@ -73,5 +96,7 @@ tests =
         [ testPropertyNamed "Accepts ordinary characters" "ordinaryCharacters" ordinaryCharacters
         , testPropertyNamed "Accepts all simple escapes" "simpleEscapes" simpleEscapes
         , testPropertyNamed "Accepts numeric escapes" "numericEscapes" numericEscapes
+        , testPropertyNamed "Accepts universal character names" "universalNames" universalNames
+        , testPropertyNamed "Accepts multicharacter constants" "multicharacterConstants" multicharacterConstants
         , testPropertyNamed "Rejects malformed constants" "invalidCharacters" invalidCharacters
         ]

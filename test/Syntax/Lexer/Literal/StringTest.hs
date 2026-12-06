@@ -64,6 +64,9 @@ escapeBoundaries = withTests 1 $ property $ do
     checkString "\"\\x41\" \"B\"" (StringConstant Nothing [NumericEscape 65, SourceCharacter 'B'])
     checkString "\"\\x41B\"" (StringConstant Nothing [NumericEscape 1051])
     checkString "\"\\1234\"" (StringConstant Nothing [NumericEscape 83, SourceCharacter '4'])
+    checkString
+        "\"\\u03A9A\\U0001F600B\""
+        (StringConstant Nothing [UniversalCharacterName 0x3A9, SourceCharacter 'A', UniversalCharacterName 0x1F600, SourceCharacter 'B'])
 
 invalidStrings :: Property
 invalidStrings =
@@ -71,7 +74,7 @@ invalidStrings =
         property $
             traverse_
                 reject
-                ["\"unterminated", "\"a\" \"b", "\"a\nb\"", "\"\\q\"", "\"\\x\"", "u8 \"a\"", "u\"a\" \"\" U\"b\""]
+                ["\"unterminated", "\"a\" \"b", "\"a\nb\"", "\"\\q\"", "\"\\x\"", "\"\\u123\"", "\"\\U0000123\"", "u8 \"a\"", "u\"a\" \"\" U\"b\""]
   where
     reject source = do
         annotate (show source)

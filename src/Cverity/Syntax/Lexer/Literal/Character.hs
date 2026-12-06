@@ -4,7 +4,7 @@ module Cverity.Syntax.Lexer.Literal.Character where
 
 import Control.Applicative (optional, some, (<|>))
 
-import Text.Megaparsec (count', oneOf, satisfy, try)
+import Text.Megaparsec (count, count', oneOf, satisfy, try)
 import Text.Megaparsec.Char (char, hexDigitChar, octDigitChar, string)
 
 import Cverity.Syntax.AST.Literal
@@ -36,18 +36,30 @@ numericEscape =
     integerDigitValue Hexadecimal <$> (char 'x' *> some hexDigitChar)
         <|> integerDigitValue Octal <$> count' 1 3 octDigitChar
 
-ordinaryCharacter :: Parser QuotedCharacter
-ordinaryCharacter = SourceCharacter <$> satisfy (\c -> c /= '\'' && c /= '\\' && c /= '\n' && c /= '\r')
+universalCharacterName :: Parser Integer
+universalCharacterName = do
+    width <- 4 <$ char 'u' <|> 8 <$ char 'U'
+    digits <- count width hexDigitChar
+    return (integerDigitValue Hexadecimal digits)
 
 escapedCharacter :: Parser QuotedCharacter
 escapedCharacter = do
     _ <- char '\\'
-    (SimpleEscape <$> (controlEscape <|> symbolEscape)) <|> (NumericEscape <$> numericEscape)
+    SimpleEscape <$> (controlEscape <|> symbolEscape)
+        <|> NumericEscape <$> numericEscape
+        <|> UniversalCharacterName <$> universalCharacterName
+
+ordinaryCharacter :: Parser QuotedCharacter
+ordinaryCharacter = SourceCharacter <$> satisfy (\c -> c /= '\'' && c /= '\\' && c /= '\n' && c /= '\r')
 
 characterConstant :: Parser CharacterLiteral
 characterConstant = do
     prefix <- try (optional encodingPrefix <* char '\'')
-    content <- ordinaryCharacter <|> escapedCharacter
+    let element = ordinaryCharacter <|> escapedCharacter
+    content <- case prefix of
+        Nothing -> some element
+        Just Wide -> some element
+        _ -> count 1 element
     _ <- char '\''
     return (CharacterConstant prefix content)
 

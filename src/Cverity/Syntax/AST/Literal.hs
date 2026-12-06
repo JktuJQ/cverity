@@ -25,6 +25,7 @@ data IntegerLength
     = DefaultLength
     | Long
     | LongLong
+    | BitPrecise
     deriving (Eq, Show)
 
 data UnsignedSuffix = UnsignedSuffix
@@ -68,6 +69,7 @@ data QuotedCharacter
     = SourceCharacter Char
     | SimpleEscape Char
     | NumericEscape Integer
+    | UniversalCharacterName Integer
     deriving (Eq, Show)
 
 data EncodingPrefix
@@ -77,7 +79,7 @@ data EncodingPrefix
     | Wide
     deriving (Eq, Show)
 
-data CharacterLiteral = CharacterConstant (Maybe EncodingPrefix) QuotedCharacter
+data CharacterLiteral = CharacterConstant (Maybe EncodingPrefix) [QuotedCharacter]
     deriving (Eq, Show)
 
 data StringLiteral = StringConstant (Maybe EncodingPrefix) [QuotedCharacter]

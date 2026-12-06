@@ -64,6 +64,8 @@ genSuffix = do
             , (Long, "L")
             , (LongLong, "ll")
             , (LongLong, "LL")
+            , (BitPrecise, "wb")
+            , (BitPrecise, "WB")
             ]
     suffix <- Gen.element [unsignedSpelling <> spelling, spelling <> unsignedSpelling]
     pure (IntegerSuffix unsigned len, suffix)
@@ -89,6 +91,10 @@ invalidLiterals = withTests 300 $ property $ do
                 , prefix <> digits <> "''0"
                 , prefix <> digits <> "UU"
                 , prefix <> digits <> "lL"
+                , prefix <> digits <> "wB"
+                , prefix <> digits <> "Wb"
+                , prefix <> digits <> "wbl"
+                , prefix <> digits <> "uwbu"
                 , "0b" <> digits <> "2"
                 , "0" <> show value <> "8"
                 ]

@@ -6,7 +6,8 @@ hexadecimal     ::= ("0x" | "0X") hex-digit ("'"? hex-digit)*
 binary          ::= ("0b" | "0B") binary-digit ("'"? binary-digit)*
 octal           ::= "0" ("'"? octal-digit)*
 decimal         ::= nonzero-digit ("'"? digit)*
-suffix          ::= unsigned long? | long unsigned?
+suffix          ::= unsigned length-suffix? | length-suffix unsigned?
+length-suffix   ::= long | "wb" | "WB"
 unsigned        ::= [uU]
 long            ::= "ll" | "LL" | [lL]
 

@@ -49,6 +49,9 @@ longSuffix = do
         Just _ -> LongLong
         Nothing -> Long
 
+bitPreciseSuffix :: Parser IntegerLength
+bitPreciseSuffix = BitPrecise <$ (string "wb" <|> string "WB")
+
 unsignedSuffix :: Parser UnsignedSuffix
 unsignedSuffix = UnsignedSuffix <$ oneOf ['u', 'U']
 
@@ -57,7 +60,7 @@ integerSuffix =
     runPermutation $
         IntegerSuffix
             <$> toPermutationWithDefault Nothing (Just <$> unsignedSuffix)
-            <*> toPermutationWithDefault DefaultLength longSuffix
+            <*> toPermutationWithDefault DefaultLength (longSuffix <|> bitPreciseSuffix)
 
 integerConstant :: Parser IntegerLiteral
 integerConstant = do
