@@ -1,20 +1,4 @@
-module Cverity.Syntax.AST.Literal
-    ( digitValue
-    , IntegerBase (..)
-    , integerRadix
-    , integerDigitValue
-    , IntegerLength (..)
-    , IntegerSuffix (..)
-    , IntegerLiteral (..)
-    , FloatingBase (..)
-    , floatingRadix
-    , floatingDigitValue
-    , floatingExponentPerDigit
-    , FloatingSuffix (..)
-    , FloatingLiteral (..)
-    , QuotedCharacter (..)
-    , Literal (..)
-    ) where
+module Cverity.Syntax.AST.Literal where
 
 import Data.Char (digitToInt)
 

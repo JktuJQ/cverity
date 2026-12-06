@@ -1,15 +1,14 @@
 {-# LANGUAGE OverloadedStrings #-}
 
-module Cverity.Syntax.Parser.Expression
-    ( expression
-    ) where
+module Cverity.Syntax.Parser.Expression where
 
 import Control.Applicative ((<|>))
 
 import Control.Monad.Combinators.Expr (Operator (InfixL), makeExprParser)
 import Text.Megaparsec (between)
 
-import Cverity.Syntax.AST (BinaryOperator (..), Expr (..))
+import Cverity.Syntax.AST.Expression (Expr (..))
+import Cverity.Syntax.AST.Operator (BinaryOperator (..))
 import Cverity.Syntax.Common (Parser)
 import Cverity.Syntax.Lexer (symbol)
 import Cverity.Syntax.Lexer.Literal (literal)

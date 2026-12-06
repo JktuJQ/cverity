@@ -1,10 +1,6 @@
 {-# LANGUAGE OverloadedStrings #-}
 
-module Cverity.Syntax.Lexer
-    ( sc
-    , symbol
-    , lexeme
-    ) where
+module Cverity.Syntax.Lexer where
 
 import Cverity.Syntax.Common (Parser)
 import Data.Text (Text)

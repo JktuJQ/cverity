@@ -1,6 +1,4 @@
-module Cverity.Syntax.AST.Expression
-    ( Expr (..)
-    ) where
+module Cverity.Syntax.AST.Expression where
 
 import Cverity.Syntax.AST.Literal (Literal)
 import Cverity.Syntax.AST.Operator (BinaryOperator)

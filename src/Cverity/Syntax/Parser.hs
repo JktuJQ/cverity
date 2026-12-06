@@ -1,8 +1,6 @@
-module Cverity.Syntax.Parser
-    ( parseExpression
-    ) where
+module Cverity.Syntax.Parser where
 
-import Cverity.Syntax.AST (Expr)
+import Cverity.Syntax.AST.Expression (Expr)
 import Cverity.Syntax.Error (Error)
 import Cverity.Syntax.Lexer (sc)
 import Cverity.Syntax.Parser.Expression (expression)

@@ -1,6 +1,4 @@
-module Cverity.Syntax.Common
-    ( Parser
-    ) where
+module Cverity.Syntax.Common where
 
 import Data.Text (Text)
 import Text.Megaparsec (Parsec)

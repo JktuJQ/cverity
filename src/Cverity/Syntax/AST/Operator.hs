@@ -1,6 +1,4 @@
-module Cverity.Syntax.AST.Operator
-    ( BinaryOperator (..)
-    ) where
+module Cverity.Syntax.AST.Operator where
 
 data BinaryOperator
     = Add

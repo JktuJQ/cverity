@@ -1,8 +1,6 @@
 {-# LANGUAGE OverloadedStrings #-}
 
-module Cverity.Syntax.Lexer.Literal.Number.Floating
-    ( floating
-    ) where
+module Cverity.Syntax.Lexer.Literal.Number.Floating where
 
 import Control.Applicative (optional, (<|>))
 import Data.Maybe (fromMaybe)

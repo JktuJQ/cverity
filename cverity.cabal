@@ -46,18 +46,17 @@ library cverity-core
                     , Cverity.Syntax.Lexer
                     , Cverity.Syntax.Lexer.Literal
                     , Cverity.Syntax.Lexer.Literal.Number
+                    , Cverity.Syntax.Lexer.Literal.Character
+                    , Cverity.Syntax.Lexer.Literal.Number.Digits
+                    , Cverity.Syntax.Lexer.Literal.Number.Floating
+                    , Cverity.Syntax.Lexer.Literal.Number.Integer
 
                     , Cverity.Syntax.Parser
                     , Cverity.Syntax.Parser.Expression
 
-    other-modules:    Cverity.Syntax.Lexer.Literal.Number.Digits
-                    , Cverity.Syntax.Lexer.Literal.Number.Floating
-                    , Cverity.Syntax.Lexer.Literal.Number.Integer
-                    , Cverity.Syntax.Lexer.Literal.Character
-
     build-depends:    base >= 4.20 && < 4.22
-                    , parser-combinators >= 1.3 && < 1.4
                     , megaparsec >= 9.8 && < 9.9
+                    , parser-combinators >= 1.3 && < 1.4
                     , text >= 2.0 && < 2.2
 
 executable cverity
@@ -83,8 +82,8 @@ test-suite cverity-test
     build-depends:    cverity-core
                     , base >= 4.20 && < 4.22
                     , megaparsec >= 9.8
+                    , text >= 2.0 && < 2.2
 
                     , tasty >= 1.5 && < 1.6
                     , hedgehog >= 1.5 && < 1.8
                     , tasty-hedgehog >= 1.4 && < 1.5
-                    , text >= 2.0 && < 2.2

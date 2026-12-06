@@ -1,6 +1,4 @@
-module Cverity.Syntax.Lexer.Literal.Character
-    ( character
-    ) where
+module Cverity.Syntax.Lexer.Literal.Character where
 
 import Control.Applicative (some, (<|>))
 

@@ -1,8 +1,6 @@
 {-# LANGUAGE OverloadedStrings #-}
 
-module Cverity.Syntax.Lexer.Literal.Number.Integer
-    ( integer
-    ) where
+module Cverity.Syntax.Lexer.Literal.Number.Integer where
 
 import Control.Applicative (optional, (<|>))
 import Control.Applicative.Permutations (runPermutation, toPermutationWithDefault)

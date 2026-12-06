@@ -1,6 +1,4 @@
-module Cverity.Syntax.Error
-    ( Error
-    ) where
+module Cverity.Syntax.Error where
 
 import Text.Megaparsec (ShowErrorComponent (..))
 

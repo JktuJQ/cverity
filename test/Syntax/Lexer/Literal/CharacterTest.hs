@@ -16,13 +16,13 @@ import Test.Tasty.Hedgehog (testPropertyNamed)
 import Text.Megaparsec (eof, errorBundlePretty, runParser)
 
 import Cverity.Syntax.AST.Literal (Literal (..), QuotedCharacter (..))
-import Cverity.Syntax.Lexer.Literal (literal)
+import Cverity.Syntax.Lexer.Literal.Character (character)
 
 checkCharacter :: String -> QuotedCharacter -> PropertyT IO ()
 checkCharacter body expected = do
     let source = "'" <> body <> "'"
     annotate source
-    case runParser (literal <* eof) "<character>" (Text.pack source) of
+    case runParser (character <* eof) "<character>" (Text.pack source) of
         Left err -> annotate (errorBundlePretty err) >> failure
         Right result -> result === CharacterLiteral expected
 
@@ -54,7 +54,7 @@ invalidCharacters =
   where
     reject source = do
         annotate (show source)
-        case runParser (literal <* eof) "<character>" (Text.pack source) of
+        case runParser (character <* eof) "<character>" (Text.pack source) of
             Left _ -> return ()
             Right result -> annotate (show result) >> failure
 

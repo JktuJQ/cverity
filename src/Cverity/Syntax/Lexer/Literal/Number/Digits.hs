@@ -1,7 +1,4 @@
-module Cverity.Syntax.Lexer.Literal.Number.Digits
-    ( digitSequence
-    , numberBoundary
-    ) where
+module Cverity.Syntax.Lexer.Literal.Number.Digits where
 
 import Control.Applicative (many, optional)
 import Data.Char (isAsciiLower, isAsciiUpper, isDigit)
