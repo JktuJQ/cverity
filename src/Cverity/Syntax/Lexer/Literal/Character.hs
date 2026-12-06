@@ -1,18 +1,29 @@
+{-# LANGUAGE OverloadedStrings #-}
+
 module Cverity.Syntax.Lexer.Literal.Character where
 
-import Control.Applicative (some, (<|>))
+import Control.Applicative (optional, some, (<|>))
 
-import Text.Megaparsec (between, count', oneOf, satisfy)
-import Text.Megaparsec.Char (char, hexDigitChar, octDigitChar)
+import Text.Megaparsec (count', oneOf, satisfy, try)
+import Text.Megaparsec.Char (char, hexDigitChar, octDigitChar, string)
 
 import Cverity.Syntax.AST.Literal
-    ( IntegerBase (Hexadecimal, Octal)
+    ( CharacterLiteral (CharacterConstant)
+    , EncodingPrefix (..)
+    , IntegerBase (Hexadecimal, Octal)
     , Literal (CharacterLiteral)
     , QuotedCharacter (..)
     , integerDigitValue
     )
 import Cverity.Syntax.Common (Parser)
 import Cverity.Syntax.Lexer (lexeme)
+
+encodingPrefix :: Parser EncodingPrefix
+encodingPrefix =
+    Utf8 <$ string "u8"
+        <|> Utf16 <$ char 'u'
+        <|> Utf32 <$ char 'U'
+        <|> Wide <$ char 'L'
 
 controlEscape :: Parser Char
 controlEscape = oneOf ['a', 'b', 'f', 'n', 'r', 't', 'v']
@@ -33,7 +44,12 @@ escapedCharacter = do
     _ <- char '\\'
     (SimpleEscape <$> (controlEscape <|> symbolEscape)) <|> (NumericEscape <$> numericEscape)
 
-character :: Parser Literal
-character = lexeme $ do
-    content <- between (char '\'') (char '\'') $ ordinaryCharacter <|> escapedCharacter
-    return (CharacterLiteral content)
+characterConstant :: Parser CharacterLiteral
+characterConstant = do
+    prefix <- try (optional encodingPrefix <* char '\'')
+    content <- ordinaryCharacter <|> escapedCharacter
+    _ <- char '\''
+    return (CharacterConstant prefix content)
+
+characterLiteral :: Parser Literal
+characterLiteral = lexeme (CharacterLiteral <$> characterConstant)

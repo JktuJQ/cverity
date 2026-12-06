@@ -4,8 +4,9 @@ import Control.Applicative ((<|>))
 
 import Cverity.Syntax.AST.Literal (Literal)
 import Cverity.Syntax.Common (Parser)
-import Cverity.Syntax.Lexer.Literal.Character (character)
-import Cverity.Syntax.Lexer.Literal.Number (number)
+import Cverity.Syntax.Lexer.Literal.Character (characterLiteral)
+import Cverity.Syntax.Lexer.Literal.Number (numberLiteral)
+import Cverity.Syntax.Lexer.Literal.String (stringLiteral)
 
 literal :: Parser Literal
-literal = number <|> character
+literal = numberLiteral <|> characterLiteral <|> stringLiteral

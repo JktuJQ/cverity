@@ -12,6 +12,7 @@ import Cverity.Syntax.AST.Literal
     , IntegerLength (..)
     , IntegerLiteral (..)
     , IntegerSuffix (..)
+    , UnsignedSuffix (..)
     , integerDigitValue
     )
 import Cverity.Syntax.Common (Parser)
@@ -48,18 +49,18 @@ longSuffix = do
         Just _ -> LongLong
         Nothing -> Long
 
-unsignedSuffix :: Parser Bool
-unsignedSuffix = True <$ oneOf ['u', 'U']
+unsignedSuffix :: Parser UnsignedSuffix
+unsignedSuffix = UnsignedSuffix <$ oneOf ['u', 'U']
 
 integerSuffix :: Parser IntegerSuffix
 integerSuffix =
     runPermutation $
         IntegerSuffix
-            <$> toPermutationWithDefault False unsignedSuffix
+            <$> toPermutationWithDefault Nothing (Just <$> unsignedSuffix)
             <*> toPermutationWithDefault DefaultLength longSuffix
 
-integer :: Parser IntegerLiteral
-integer = do
+integerConstant :: Parser IntegerLiteral
+integerConstant = do
     (base, digits) <- decimal <|> hexadecimal <|> binary <|> octal
     suffix <- integerSuffix
     return (IntegerConstant base (integerDigitValue base digits) suffix)

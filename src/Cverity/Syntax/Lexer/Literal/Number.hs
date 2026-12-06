@@ -6,11 +6,11 @@ import Cverity.Syntax.AST.Literal (Literal (..))
 import Cverity.Syntax.Common (Parser)
 import Cverity.Syntax.Lexer (lexeme)
 import Cverity.Syntax.Lexer.Literal.Number.Digits (numberBoundary)
-import Cverity.Syntax.Lexer.Literal.Number.Floating (floating)
-import Cverity.Syntax.Lexer.Literal.Number.Integer (integer)
+import Cverity.Syntax.Lexer.Literal.Number.Floating (floatingConstant)
+import Cverity.Syntax.Lexer.Literal.Number.Integer (integerConstant)
 
-number :: Parser Literal
-number = lexeme $ do
-    literal <- (FloatingLiteral <$> floating) <|> (IntegerLiteral <$> integer)
-    numberBoundary
+numberLiteral :: Parser Literal
+numberLiteral = lexeme $ do
+    literal <- (FloatingLiteral <$> floatingConstant) <|> (IntegerLiteral <$> integerConstant)
+    _ <- numberBoundary
     return literal

@@ -27,10 +27,10 @@ data IntegerLength
     | LongLong
     deriving (Eq, Show)
 
-data IntegerSuffix = IntegerSuffix
-    { isUnsigned :: Bool
-    , integerLength :: IntegerLength
-    }
+data UnsignedSuffix = UnsignedSuffix
+    deriving (Eq, Show)
+
+data IntegerSuffix = IntegerSuffix (Maybe UnsignedSuffix) IntegerLength
     deriving (Eq, Show)
 
 data FloatingBase
@@ -70,8 +70,22 @@ data QuotedCharacter
     | NumericEscape Integer
     deriving (Eq, Show)
 
+data EncodingPrefix
+    = Utf8
+    | Utf16
+    | Utf32
+    | Wide
+    deriving (Eq, Show)
+
+data CharacterLiteral = CharacterConstant (Maybe EncodingPrefix) QuotedCharacter
+    deriving (Eq, Show)
+
+data StringLiteral = StringConstant (Maybe EncodingPrefix) [QuotedCharacter]
+    deriving (Eq, Show)
+
 data Literal
     = IntegerLiteral IntegerLiteral
     | FloatingLiteral FloatingLiteral
-    | CharacterLiteral QuotedCharacter
+    | CharacterLiteral CharacterLiteral
+    | StringLiteral StringLiteral
     deriving (Eq, Show)

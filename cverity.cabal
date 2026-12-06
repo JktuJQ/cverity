@@ -47,6 +47,7 @@ library cverity-core
                     , Cverity.Syntax.Lexer.Literal
                     , Cverity.Syntax.Lexer.Literal.Number
                     , Cverity.Syntax.Lexer.Literal.Character
+                    , Cverity.Syntax.Lexer.Literal.String
                     , Cverity.Syntax.Lexer.Literal.Number.Digits
                     , Cverity.Syntax.Lexer.Literal.Number.Floating
                     , Cverity.Syntax.Lexer.Literal.Number.Integer
@@ -77,6 +78,7 @@ test-suite cverity-test
     main-is:          Main.hs
     other-modules:    Syntax.Lexer.Literal.CharacterTest
                     , Syntax.Lexer.Literal.NumberTest
+                    , Syntax.Lexer.Literal.StringTest
     type:             exitcode-stdio-1.0
 
     build-depends:    cverity-core

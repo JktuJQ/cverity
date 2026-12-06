@@ -15,16 +15,24 @@ import Test.Tasty (TestTree, testGroup)
 import Test.Tasty.Hedgehog (testPropertyNamed)
 import Text.Megaparsec (eof, errorBundlePretty, runParser)
 
-import Cverity.Syntax.AST.Literal (Literal (..), QuotedCharacter (..))
-import Cverity.Syntax.Lexer.Literal.Character (character)
+import Cverity.Syntax.AST.Literal
+    ( CharacterLiteral (CharacterConstant)
+    , EncodingPrefix (..)
+    , Literal (..)
+    , QuotedCharacter (..)
+    )
+import Cverity.Syntax.Lexer.Literal.Character (characterLiteral)
 
 checkCharacter :: String -> QuotedCharacter -> PropertyT IO ()
 checkCharacter body expected = do
-    let source = "'" <> body <> "'"
+    (prefix, spelling) <-
+        forAll $
+            Gen.element [(Nothing, ""), (Just Utf8, "u8"), (Just Utf16, "u"), (Just Utf32, "U"), (Just Wide, "L")]
+    let source = spelling <> "'" <> body <> "'"
     annotate source
-    case runParser (character <* eof) "<character>" (Text.pack source) of
+    case runParser (characterLiteral <* eof) "<character>" (Text.pack source) of
         Left err -> annotate (errorBundlePretty err) >> failure
-        Right result -> result === CharacterLiteral expected
+        Right result -> result === CharacterLiteral (CharacterConstant prefix expected)
 
 ordinaryCharacters :: Property
 ordinaryCharacters = property $ do
@@ -54,7 +62,7 @@ invalidCharacters =
   where
     reject source = do
         annotate (show source)
-        case runParser (character <* eof) "<character>" (Text.pack source) of
+        case runParser (characterLiteral <* eof) "<character>" (Text.pack source) of
             Left _ -> return ()
             Right result -> annotate (show result) >> failure
 

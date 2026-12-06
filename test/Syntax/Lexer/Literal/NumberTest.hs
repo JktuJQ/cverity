@@ -25,8 +25,9 @@ import Cverity.Syntax.AST.Literal
     , IntegerLiteral (..)
     , IntegerSuffix (..)
     , Literal (..)
+    , UnsignedSuffix (..)
     )
-import Cverity.Syntax.Lexer.Literal.Number (number)
+import Cverity.Syntax.Lexer.Literal.Number (numberLiteral)
 
 separateDigits :: String -> Gen String
 separateDigits [] = pure []
@@ -54,7 +55,8 @@ genDigits = do
 
 genSuffix :: Gen (IntegerSuffix, String)
 genSuffix = do
-    unsigned <- Gen.element ["", "u", "U"]
+    (unsigned, unsignedSpelling) <-
+        Gen.element [(Nothing, ""), (Just UnsignedSuffix, "u"), (Just UnsignedSuffix, "U")]
     (len, spelling) <-
         Gen.element
             [ (DefaultLength, "")
@@ -63,8 +65,8 @@ genSuffix = do
             , (LongLong, "ll")
             , (LongLong, "LL")
             ]
-    suffix <- Gen.element [unsigned <> spelling, spelling <> unsigned]
-    pure (IntegerSuffix (not (null unsigned)) len, suffix)
+    suffix <- Gen.element [unsignedSpelling <> spelling, spelling <> unsignedSpelling]
+    pure (IntegerSuffix unsigned len, suffix)
 
 validLiterals :: Property
 validLiterals = withTests 300 $ property $ do
@@ -72,7 +74,7 @@ validLiterals = withTests 300 $ property $ do
     (suffix, spelling) <- forAll genSuffix
     let source = prefix <> digits <> spelling
     annotate source
-    case runParser (number <* eof) "<literal>" (Text.pack source) of
+    case runParser (numberLiteral <* eof) "<literal>" (Text.pack source) of
         Left err -> annotate (errorBundlePretty err) >> failure
         Right literal -> literal === IntegerLiteral (IntegerConstant base value suffix)
 
@@ -90,7 +92,7 @@ invalidLiterals = withTests 300 $ property $ do
                 , "0b" <> digits <> "2"
                 , "0" <> show value <> "8"
                 ]
-    case runParser (number <* eof) "<literal>" (Text.pack source) of
+    case runParser (numberLiteral <* eof) "<literal>" (Text.pack source) of
         Left _ -> pure ()
         Right literal -> annotate (show literal) >> failure
 
@@ -153,7 +155,7 @@ genFloatingLiteral base = do
 validFloatingLiterals :: FloatingBase -> Property
 validFloatingLiterals base = withTests 300 $ property $ do
     (source, expected) <- forAll (genFloatingLiteral base)
-    case runParser (number <* eof) "<literal>" (Text.pack source) of
+    case runParser (numberLiteral <* eof) "<literal>" (Text.pack source) of
         Left err -> annotate (errorBundlePretty err) >> failure
         Right literal -> literal === FloatingLiteral expected
 
@@ -170,7 +172,7 @@ invalidFloatingLiterals = withTests 300 $ property $ do
                 , "0x" <> digits <> "p0df"
                 , "0b1." <> digits
                 ]
-    case runParser (number <* eof) "<literal>" (Text.pack source) of
+    case runParser (numberLiteral <* eof) "<literal>" (Text.pack source) of
         Left _ -> return ()
         Right literal -> annotate (show literal) >> failure
 

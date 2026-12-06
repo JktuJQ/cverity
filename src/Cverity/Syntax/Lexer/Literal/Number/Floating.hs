@@ -68,7 +68,7 @@ floatingWith base = do
             DecimalFloating -> (return (), digitChar, ['e', 'E'])
             HexadecimalFloating -> (() <$ (string "0x" <|> string "0X"), hexDigitChar, ['p', 'P'])
     (whole, marker) <- try $ do
-        prefix
+        _ <- prefix
         whole <- fromMaybe [] <$> optional (digitSequence digit digit)
         marker <- floatingMarker exponentMarkers whole
         return (whole, marker)
@@ -86,5 +86,5 @@ decimalFloating = floatingWith DecimalFloating
 hexadecimalFloating :: Parser FloatingLiteral
 hexadecimalFloating = floatingWith HexadecimalFloating
 
-floating :: Parser FloatingLiteral
-floating = hexadecimalFloating <|> decimalFloating
+floatingConstant :: Parser FloatingLiteral
+floatingConstant = hexadecimalFloating <|> decimalFloating
