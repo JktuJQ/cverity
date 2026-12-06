@@ -41,6 +41,7 @@ library cverity-core
                     , Cverity.Syntax.AST.Expression.Operator
 
                     , Cverity.Syntax.Common
+                    , Cverity.Syntax.Keyword
                     , Cverity.Syntax.Error
 
                     , Cverity.Syntax.Lexer
