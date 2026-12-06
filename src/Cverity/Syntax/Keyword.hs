@@ -2,6 +2,8 @@
 
 module Cverity.Syntax.Keyword where
 
+import Data.Set (Set)
+import Data.Set qualified as Set
 import Data.Text (Text)
 
 data Keyword
@@ -125,6 +127,6 @@ keywordAlternatives KwStaticAssert = ["_Static_assert"]
 keywordAlternatives KwThreadLocal = ["_Thread_local"]
 keywordAlternatives _ = []
 
-keywordSpellings :: [Text]
+keywordSpellings :: Set Text
 keywordSpellings =
-    concatMap (\word -> keywordText word : keywordAlternatives word) [minBound .. maxBound]
+    Set.fromList (concatMap (\word -> keywordText word : keywordAlternatives word) [minBound .. maxBound])

@@ -7,11 +7,11 @@ import Control.Applicative (optional, some, (<|>))
 import Text.Megaparsec (count, count', oneOf, satisfy, try)
 import Text.Megaparsec.Char (char, hexDigitChar, octDigitChar, string)
 
+import Cverity.Syntax.AST.Expression (Literal (CharacterLiteral))
 import Cverity.Syntax.AST.Expression.Literal
     ( CharacterLiteral (CharacterConstant)
     , EncodingPrefix (..)
     , IntegerBase (Hexadecimal, Octal)
-    , Literal (CharacterLiteral)
     , QuotedCharacter (..)
     , integerDigitValue
     )

@@ -2,43 +2,104 @@
 
 module Cverity.Syntax.Parser.Expression.Operator where
 
-import Control.Applicative (empty, some)
-import Data.List (nub, sortOn)
-import Data.Ord (Down (Down))
+import Control.Applicative (empty, many, optional, (<|>))
+import Control.Monad (guard)
+import Data.Map.Strict (Map)
+import Data.Map.Strict qualified as Map
 import Data.Text (Text)
-import Data.Text qualified as Text
 
-import Control.Monad.Combinators.Expr (Operator (InfixL, InfixR, Postfix, Prefix))
-import Text.Megaparsec (choice, try)
-import Text.Megaparsec.Char (string)
+import Control.Monad.Combinators.Expr qualified as Expr
+import Text.Megaparsec (between, sepBy, try)
 
-import Cverity.Syntax.AST.Expression (Expression (BinaryExpression, UnaryExpression))
+import Cverity.Syntax.AST.Expression (Expression (OperatorExpression), Operator (..))
+import Cverity.Syntax.AST.Expression.MemberAccess (MemberAccess (DirectMember, PointerMember))
 import Cverity.Syntax.AST.Expression.Operator
-    ( BinaryOperator (..)
-    , UnaryOperator (..)
+    ( AssignmentOperator
+    , BinaryOperator (..)
+    , UnaryOperator
+    , UnaryPosition (..)
+    , assignmentOperatorText
     , binaryOperatorText
     , unaryOperatorText
+    , unaryPosition
     )
 import Cverity.Syntax.Common (Parser)
-import Cverity.Syntax.Lexer (lexeme)
+import Cverity.Syntax.Keyword (Keyword (KwSizeof))
+import Cverity.Syntax.Lexer (keyword, lexeme, symbol)
+import Cverity.Syntax.Lexer.Identifier (identifier)
+import Cverity.Syntax.Lexer.Punctuator (punctuator)
+import Cverity.Syntax.Parser.Expression.Primary (primary)
 
-operatorSpellings :: [Text]
-operatorSpellings =
-    sortOn (Down . Text.length) $
-        nub
-            ( map unaryOperatorText [minBound .. maxBound]
-                <> map binaryOperatorText [minBound .. maxBound]
-                <> ["->", "<:", ":>", "<%", "%>", "%:", "%:%:"]
-            )
+operatorFrom :: Map Text operator -> Parser operator
+operatorFrom operators = lexeme $ try $ do
+    spelling <- punctuator
+    maybe empty return (Map.lookup spelling operators)
 
-operatorFrom :: (operator -> Text) -> [operator] -> Parser operator
-operatorFrom operatorText operators = lexeme $ try $ do
-    spelling <- choice (map string operatorSpellings)
-    maybe empty return (lookup spelling [(operatorText operator, operator) | operator <- operators])
+operatorSymbol :: Text -> Parser ()
+operatorSymbol spelling = lexeme $ try $ do
+    actual <- punctuator
+    guard (actual == spelling)
+
+operatorsByGroup
+    :: Ord group => (operator -> group) -> (operator -> Text) -> [operator] -> Map group (Map Text operator)
+operatorsByGroup groupOf spellingOf operators =
+    Map.fromListWith
+        Map.union
+        [(groupOf operator, Map.singleton (spellingOf operator) operator) | operator <- operators]
+
+unaryOperators :: Map UnaryPosition (Map Text UnaryOperator)
+unaryOperators = operatorsByGroup unaryPosition unaryOperatorText [minBound .. maxBound]
+
+unaryOperatorAt :: UnaryPosition -> Parser UnaryOperator
+unaryOperatorAt position =
+    operatorFrom (Map.findWithDefault Map.empty position unaryOperators)
+
+prefixExpression :: Parser Expression
+prefixExpression = do
+    operator <- unaryOperatorAt PrefixPosition
+    operand <- unaryExpression
+    return (OperatorExpression (UnaryApplication operator operand))
+
+sizeofExpression :: Parser Expression
+sizeofExpression = do
+    _ <- keyword KwSizeof
+    OperatorExpression . SizeofExpressionApplication <$> unaryExpression
+
+subscriptSuffix :: Parser (Expression -> Expression)
+subscriptSuffix = do
+    index <- between (symbol "[" <|> symbol "<:") (symbol "]" <|> symbol ":>") fullExpression
+    return (\base -> OperatorExpression (SubscriptApplication base index))
+
+callSuffix :: Parser (Expression -> Expression)
+callSuffix = do
+    arguments <- between (symbol "(") (symbol ")") (expressionWithAssignment `sepBy` symbol ",")
+    return (\callee -> OperatorExpression (CallApplication callee arguments))
+
+memberSuffix :: Parser (Expression -> Expression)
+memberSuffix = do
+    access <- DirectMember <$ operatorSymbol "." <|> PointerMember <$ operatorSymbol "->"
+    field <- identifier
+    return (\base -> OperatorExpression (MemberApplication access base field))
+
+postfixUpdateSuffix :: Parser (Expression -> Expression)
+postfixUpdateSuffix = do
+    operator <- unaryOperatorAt PostfixPosition
+    return (\base -> OperatorExpression (UnaryApplication operator base))
+
+postfixSuffix :: Parser (Expression -> Expression)
+postfixSuffix = subscriptSuffix <|> callSuffix <|> memberSuffix <|> postfixUpdateSuffix
+
+postfixExpression :: Parser Expression
+postfixExpression = do
+    base <- primary fullExpression
+    suffixes <- many postfixSuffix
+    return (foldl' (flip ($)) base suffixes)
+
+unaryExpression :: Parser Expression
+unaryExpression = prefixExpression <|> sizeofExpression <|> postfixExpression
 
 data OperatorLevel
     = CommaLevel
-    | AssignmentLevel
     | LogicalOrLevel
     | LogicalAndLevel
     | BitwiseOrLevel
@@ -49,29 +110,7 @@ data OperatorLevel
     | ShiftLevel
     | AdditiveLevel
     | MultiplicativeLevel
-    | PrefixLevel
-    | PostfixLevel
     deriving (Bounded, Enum, Eq, Ord, Show)
-
-unaryLevel :: UnaryOperator -> OperatorLevel
-unaryLevel PreIncrement = PrefixLevel
-unaryLevel PreDecrement = PrefixLevel
-unaryLevel PostIncrement = PostfixLevel
-unaryLevel PostDecrement = PostfixLevel
-unaryLevel UnaryPlus = PrefixLevel
-unaryLevel Negate = PrefixLevel
-unaryLevel AddressOf = PrefixLevel
-unaryLevel Dereference = PrefixLevel
-unaryLevel LogicalNot = PrefixLevel
-unaryLevel BitwiseNot = PrefixLevel
-
-unaryOperator :: OperatorLevel -> Parser (Expression -> Expression)
-unaryOperator level = do
-    let operatorsAtLevel = filter ((== level) . unaryLevel) [minBound .. maxBound]
-    operators <- some (operatorFrom unaryOperatorText operatorsAtLevel)
-    return $ \operand -> case level of
-        PostfixLevel -> foldl' (flip UnaryExpression) operand operators
-        _ -> foldr UnaryExpression operand operators
 
 binaryLevel :: BinaryOperator -> OperatorLevel
 binaryLevel Add = AdditiveLevel
@@ -92,29 +131,57 @@ binaryLevel BitwiseXor = BitwiseXorLevel
 binaryLevel BitwiseOr = BitwiseOrLevel
 binaryLevel LogicalAnd = LogicalAndLevel
 binaryLevel LogicalOr = LogicalOrLevel
-binaryLevel Assign = AssignmentLevel
-binaryLevel AddAssign = AssignmentLevel
-binaryLevel SubtractAssign = AssignmentLevel
-binaryLevel MultiplyAssign = AssignmentLevel
-binaryLevel DivideAssign = AssignmentLevel
-binaryLevel RemainderAssign = AssignmentLevel
-binaryLevel ShiftLeftAssign = AssignmentLevel
-binaryLevel ShiftRightAssign = AssignmentLevel
-binaryLevel BitwiseAndAssign = AssignmentLevel
-binaryLevel BitwiseXorAssign = AssignmentLevel
-binaryLevel BitwiseOrAssign = AssignmentLevel
 binaryLevel Comma = CommaLevel
 
+binaryOperators :: Map OperatorLevel (Map Text BinaryOperator)
+binaryOperators = operatorsByGroup binaryLevel binaryOperatorText [minBound .. maxBound]
+
 binaryOperator :: OperatorLevel -> Parser (Expression -> Expression -> Expression)
-binaryOperator level =
-    BinaryExpression
-        <$> operatorFrom binaryOperatorText (filter ((== level) . binaryLevel) [minBound .. maxBound])
+binaryOperator level = do
+    operator <- operatorFrom (Map.findWithDefault Map.empty level binaryOperators)
+    return (\left right -> OperatorExpression (BinaryApplication operator left right))
 
-operatorRow :: OperatorLevel -> [Operator Parser Expression]
-operatorRow PostfixLevel = [Postfix (unaryOperator PostfixLevel)]
-operatorRow PrefixLevel = [Prefix (unaryOperator PrefixLevel)]
-operatorRow AssignmentLevel = [InfixR (binaryOperator AssignmentLevel)]
-operatorRow level = [InfixL (binaryOperator level)]
+operatorRow :: OperatorLevel -> [Expr.Operator Parser Expression]
+operatorRow level = [Expr.InfixL (binaryOperator level)]
 
-operatorTable :: [[Operator Parser Expression]]
-operatorTable = map operatorRow (reverse [minBound .. maxBound])
+operatorTable :: [[Expr.Operator Parser Expression]]
+operatorTable = map operatorRow (reverse [LogicalOrLevel .. MultiplicativeLevel])
+
+infixExpression :: Parser Expression
+infixExpression = Expr.makeExprParser unaryExpression operatorTable
+
+conditionalSuffix :: Parser (Expression -> Expression)
+conditionalSuffix = do
+    _ <- operatorSymbol "?"
+    trueCase <- fullExpression
+    _ <- operatorSymbol ":"
+    falseCase <- expressionWithConditional
+    return (\condition -> OperatorExpression (ConditionalApplication condition trueCase falseCase))
+
+expressionWithConditional :: Parser Expression
+expressionWithConditional = do
+    condition <- infixExpression
+    suffix <- optional conditionalSuffix
+    return (maybe condition ($ condition) suffix)
+
+assignmentOperators :: Map Text AssignmentOperator
+assignmentOperators = Map.fromList [(assignmentOperatorText operator, operator) | operator <- [minBound .. maxBound]]
+
+assignmentOperator :: Parser (Expression -> Expression -> Expression)
+assignmentOperator = do
+    operator <- operatorFrom assignmentOperators
+    return (\left right -> OperatorExpression (AssignmentApplication operator left right))
+
+expressionWithAssignment :: Parser Expression
+expressionWithAssignment = do
+    left <- expressionWithConditional
+    operator <- optional assignmentOperator
+    case operator of
+        Nothing -> return left
+        Just apply -> apply left <$> expressionWithAssignment
+
+fullExpression :: Parser Expression
+fullExpression = do
+    first <- expressionWithAssignment
+    rest <- many (binaryOperator CommaLevel *> expressionWithAssignment)
+    return (foldl' (\left right -> OperatorExpression (BinaryApplication Comma left right)) first rest)

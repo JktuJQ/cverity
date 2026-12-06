@@ -1,14 +1,14 @@
 module Cverity.Syntax.Lexer.Literal.String where
 
 import Control.Applicative (many, optional, some, (<|>))
-import Data.List (nub)
+import Data.Set qualified as Set
 
 import Text.Megaparsec (satisfy, try)
 import Text.Megaparsec.Char (char)
 
+import Cverity.Syntax.AST.Expression (Literal (StringLiteral))
 import Cverity.Syntax.AST.Expression.Literal
-    ( Literal (StringLiteral)
-    , QuotedCharacter (SourceCharacter)
+    ( QuotedCharacter (SourceCharacter)
     , StringLiteral (StringConstant)
     )
 import Cverity.Syntax.Common (Parser)
@@ -28,7 +28,8 @@ stringConstant = do
 stringLiteral :: Parser Literal
 stringLiteral = do
     fragments <- some (lexeme stringConstant)
-    prefix <- case nub [encoding | StringConstant (Just encoding) _ <- fragments] of
+    let encodings = Set.fromList [encoding | StringConstant (Just encoding) _ <- fragments]
+    prefix <- case Set.toList encodings of
         [] -> return Nothing
         [encoding] -> return (Just encoding)
         _ -> fail "incompatible encoding prefixes in adjacent string literals"

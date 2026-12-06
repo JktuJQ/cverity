@@ -29,6 +29,23 @@ unaryOperatorText Dereference = "*"
 unaryOperatorText LogicalNot = "!"
 unaryOperatorText BitwiseNot = "~"
 
+data UnaryPosition
+    = PrefixPosition
+    | PostfixPosition
+    deriving (Eq, Ord, Show)
+
+unaryPosition :: UnaryOperator -> UnaryPosition
+unaryPosition PreIncrement = PrefixPosition
+unaryPosition PreDecrement = PrefixPosition
+unaryPosition PostIncrement = PostfixPosition
+unaryPosition PostDecrement = PostfixPosition
+unaryPosition UnaryPlus = PrefixPosition
+unaryPosition Negate = PrefixPosition
+unaryPosition AddressOf = PrefixPosition
+unaryPosition Dereference = PrefixPosition
+unaryPosition LogicalNot = PrefixPosition
+unaryPosition BitwiseNot = PrefixPosition
+
 data BinaryOperator
     = Add
     | Subtract
@@ -48,17 +65,6 @@ data BinaryOperator
     | BitwiseOr
     | LogicalAnd
     | LogicalOr
-    | Assign
-    | AddAssign
-    | SubtractAssign
-    | MultiplyAssign
-    | DivideAssign
-    | RemainderAssign
-    | ShiftLeftAssign
-    | ShiftRightAssign
-    | BitwiseAndAssign
-    | BitwiseXorAssign
-    | BitwiseOrAssign
     | Comma
     deriving (Bounded, Enum, Eq, Show)
 
@@ -81,15 +87,31 @@ binaryOperatorText BitwiseXor = "^"
 binaryOperatorText BitwiseOr = "|"
 binaryOperatorText LogicalAnd = "&&"
 binaryOperatorText LogicalOr = "||"
-binaryOperatorText Assign = "="
-binaryOperatorText AddAssign = "+="
-binaryOperatorText SubtractAssign = "-="
-binaryOperatorText MultiplyAssign = "*="
-binaryOperatorText DivideAssign = "/="
-binaryOperatorText RemainderAssign = "%="
-binaryOperatorText ShiftLeftAssign = "<<="
-binaryOperatorText ShiftRightAssign = ">>="
-binaryOperatorText BitwiseAndAssign = "&="
-binaryOperatorText BitwiseXorAssign = "^="
-binaryOperatorText BitwiseOrAssign = "|="
 binaryOperatorText Comma = ","
+
+data AssignmentOperator
+    = Assign
+    | AddAssign
+    | SubtractAssign
+    | MultiplyAssign
+    | DivideAssign
+    | RemainderAssign
+    | ShiftLeftAssign
+    | ShiftRightAssign
+    | BitwiseAndAssign
+    | BitwiseXorAssign
+    | BitwiseOrAssign
+    deriving (Bounded, Enum, Eq, Show)
+
+assignmentOperatorText :: AssignmentOperator -> Text
+assignmentOperatorText Assign = "="
+assignmentOperatorText AddAssign = "+="
+assignmentOperatorText SubtractAssign = "-="
+assignmentOperatorText MultiplyAssign = "*="
+assignmentOperatorText DivideAssign = "/="
+assignmentOperatorText RemainderAssign = "%="
+assignmentOperatorText ShiftLeftAssign = "<<="
+assignmentOperatorText ShiftRightAssign = ">>="
+assignmentOperatorText BitwiseAndAssign = "&="
+assignmentOperatorText BitwiseXorAssign = "^="
+assignmentOperatorText BitwiseOrAssign = "|="

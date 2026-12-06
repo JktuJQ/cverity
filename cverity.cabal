@@ -37,8 +37,8 @@ library cverity-core
     hs-source-dirs:   src
     exposed-modules:  Cverity.Syntax.AST
                     , Cverity.Syntax.AST.Expression
-                    , Cverity.Syntax.AST.Expression.Identifier
                     , Cverity.Syntax.AST.Expression.Literal
+                    , Cverity.Syntax.AST.Expression.MemberAccess
                     , Cverity.Syntax.AST.Expression.Operator
 
                     , Cverity.Syntax.Common
@@ -47,6 +47,7 @@ library cverity-core
 
                     , Cverity.Syntax.Lexer
                     , Cverity.Syntax.Lexer.Identifier
+                    , Cverity.Syntax.Lexer.Punctuator
                     , Cverity.Syntax.Lexer.Literal
                     , Cverity.Syntax.Lexer.Literal.Bool
                     , Cverity.Syntax.Lexer.Literal.Nullptr
@@ -65,6 +66,7 @@ library cverity-core
                     , Cverity.Syntax.Parser.Expression.Primary
 
     build-depends:    base >= 4.20 && < 4.22
+                    , containers >= 0.7 && < 0.9
                     , megaparsec >= 9.8 && < 9.9
                     , parser-combinators >= 1.3 && < 1.4
                     , text >= 2.0 && < 2.2
@@ -85,11 +87,7 @@ test-suite cverity-test
 
     hs-source-dirs:   test
     main-is:          Main.hs
-    other-modules:    Syntax.Lexer.Literal.BoolTest
-                    , Syntax.Lexer.Literal.CharacterTest
-                    , Syntax.Lexer.Literal.NullptrTest
-                    , Syntax.Lexer.Literal.NumberTest
-                    , Syntax.Lexer.Literal.StringTest
+    other-modules:    Syntax.Lexer.LiteralTest
                     , Syntax.Parser.ExpressionTest
     type:             exitcode-stdio-1.0
 

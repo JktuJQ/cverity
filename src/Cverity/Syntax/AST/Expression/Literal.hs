@@ -77,19 +77,10 @@ data EncodingPrefix
     | Utf16
     | Utf32
     | Wide
-    deriving (Eq, Show)
+    deriving (Eq, Ord, Show)
 
 data CharacterLiteral = CharacterConstant (Maybe EncodingPrefix) [QuotedCharacter]
     deriving (Eq, Show)
 
 data StringLiteral = StringConstant (Maybe EncodingPrefix) [QuotedCharacter]
-    deriving (Eq, Show)
-
-data Literal
-    = IntegerLiteral IntegerLiteral
-    | FloatingLiteral FloatingLiteral
-    | CharacterLiteral CharacterLiteral
-    | StringLiteral StringLiteral
-    | BooleanLiteral Bool
-    | NullptrLiteral
     deriving (Eq, Show)

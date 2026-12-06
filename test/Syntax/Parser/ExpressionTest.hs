@@ -12,22 +12,37 @@ import Test.Tasty (TestTree, testGroup)
 import Test.Tasty.Hedgehog (testPropertyNamed)
 import Text.Megaparsec (errorBundlePretty)
 
-import Cverity.Syntax.AST.Expression (Expression (..))
-import Cverity.Syntax.AST.Expression.Identifier (Identifier (Identifier))
+import Cverity.Syntax.AST.Expression
+    ( Expression (..)
+    , Identifier (Identifier)
+    , Literal (BooleanLiteral, IntegerLiteral)
+    , Operator (..)
+    )
 import Cverity.Syntax.AST.Expression.Literal
     ( IntegerBase (Decimal)
     , IntegerLength (DefaultLength)
     , IntegerLiteral (IntegerConstant)
     , IntegerSuffix (IntegerSuffix)
-    , Literal (BooleanLiteral, IntegerLiteral)
     )
+import Cverity.Syntax.AST.Expression.MemberAccess (MemberAccess (DirectMember, PointerMember))
 import Cverity.Syntax.AST.Expression.Operator
-    ( BinaryOperator (..)
+    ( AssignmentOperator (..)
+    , BinaryOperator (..)
     , UnaryOperator (..)
+    , assignmentOperatorText
     , binaryOperatorText
     , unaryOperatorText
     )
 import Cverity.Syntax.Parser (parseExpression)
+
+unary :: UnaryOperator -> Expression -> Expression
+unary operator operand = OperatorExpression (UnaryApplication operator operand)
+
+binary :: BinaryOperator -> Expression -> Expression -> Expression
+binary operator left right = OperatorExpression (BinaryApplication operator left right)
+
+assignment :: AssignmentOperator -> Expression -> Expression -> Expression
+assignment operator left right = OperatorExpression (AssignmentApplication operator left right)
 
 decimal :: Integer -> Expression
 decimal value = Literal (IntegerLiteral (IntegerConstant Decimal value (IntegerSuffix Nothing DefaultLength)))
@@ -41,37 +56,42 @@ checkExpression source expected = do
 
 unaryOperators :: Property
 unaryOperators = withTests 1 $ property $ do
-    let checkPrefix operator = checkExpression (unaryOperatorText operator <> "1") (UnaryExpression operator (decimal 1))
-    let checkPostfix operator = checkExpression ("1" <> unaryOperatorText operator) (UnaryExpression operator (decimal 1))
+    let checkPrefix operator = checkExpression (unaryOperatorText operator <> "1") (unary operator (decimal 1))
+    let checkPostfix operator = checkExpression ("1" <> unaryOperatorText operator) (unary operator (decimal 1))
     traverse_
         checkPrefix
         [PreIncrement, PreDecrement, UnaryPlus, Negate, AddressOf, Dereference, LogicalNot, BitwiseNot]
     traverse_ checkPostfix [PostIncrement, PostDecrement]
     checkExpression "!-1++--" $
-        UnaryExpression
+        unary
             LogicalNot
-            (UnaryExpression Negate (UnaryExpression PostDecrement (UnaryExpression PostIncrement (decimal 1))))
+            (unary Negate (unary PostDecrement (unary PostIncrement (decimal 1))))
 
-binaryOperators :: Property
-binaryOperators = withTests 1 $ property $ do
+binaryAndAssignmentOperators :: Property
+binaryAndAssignmentOperators = withTests 1 $ property $ do
     let check operator =
             checkExpression
                 ("1" <> binaryOperatorText operator <> "2")
-                (BinaryExpression operator (decimal 1) (decimal 2))
+                (binary operator (decimal 1) (decimal 2))
     traverse_ check [minBound .. maxBound]
-    checkExpression "1+++2" (BinaryExpression Add (UnaryExpression PostIncrement (decimal 1)) (decimal 2))
+    let checkAssignment operator =
+            checkExpression
+                ("1" <> assignmentOperatorText operator <> "2")
+                (assignment operator (decimal 1) (decimal 2))
+    traverse_ checkAssignment [minBound .. maxBound]
+    checkExpression "1+++2" (binary Add (unary PostIncrement (decimal 1)) (decimal 2))
 
 precedenceAndAssociativity :: Property
 precedenceAndAssociativity = withTests 1 $ property $ do
     let one = decimal 1
     let two = decimal 2
     let three = decimal 3
-    checkExpression "1 + 2 * 3" (BinaryExpression Add one (BinaryExpression Multiply two three))
-    checkExpression "(1 + 2) * 3" (BinaryExpression Multiply (BinaryExpression Add one two) three)
-    checkExpression "1 - 2 - 3" (BinaryExpression Subtract (BinaryExpression Subtract one two) three)
+    checkExpression "1 + 2 * 3" (binary Add one (binary Multiply two three))
+    checkExpression "(1 + 2) * 3" (binary Multiply (binary Add one two) three)
+    checkExpression "1 - 2 - 3" (binary Subtract (binary Subtract one two) three)
     checkExpression
         "1 = 2 += 3, 4"
-        (BinaryExpression Comma (BinaryExpression Assign one (BinaryExpression AddAssign two three)) (decimal 4))
+        (binary Comma (assignment Assign one (assignment AddAssign two three)) (decimal 4))
 
 rejectExpression :: Text -> PropertyT IO ()
 rejectExpression source = do
@@ -85,8 +105,8 @@ identifierExpressions = withTests 1 $ property $ do
     let name = IdentifierExpression . Identifier
     checkExpression
         "x + 2 * y"
-        (BinaryExpression Add (name "x") (BinaryExpression Multiply (decimal 2) (name "y")))
-    checkExpression "*p++" (UnaryExpression Dereference (UnaryExpression PostIncrement (name "p")))
+        (binary Add (name "x") (binary Multiply (decimal 2) (name "y")))
+    checkExpression "*p++" (unary Dereference (unary PostIncrement (name "p")))
     rejectExpression "1name"
 
 keywordBoundaries :: Property
@@ -97,6 +117,74 @@ keywordBoundaries = withTests 1 $ property $ do
     checkExpression "_Bool2 /* comment */" (name "_Bool2")
     traverse_ rejectExpression ["return", "_Bool"]
 
+postfixOperators :: Property
+postfixOperators = withTests 1 $ property $ do
+    let name = IdentifierExpression . Identifier
+    let call = OperatorExpression (CallApplication (name "f") [name "x", binary Comma (name "y") (name "z")])
+    let index = OperatorExpression (SubscriptApplication call (binary Add (name "i") (decimal 1)))
+    let field = OperatorExpression (MemberApplication DirectMember index (Identifier "field"))
+    let pointerField = OperatorExpression (MemberApplication PointerMember field (Identifier "next"))
+    checkExpression "f(x, (y, z))[i+1].field->next++" (unary PostIncrement pointerField)
+    checkExpression "f()" (OperatorExpression (CallApplication (name "f") []))
+    checkExpression "a<:i:>" (OperatorExpression (SubscriptApplication (name "a") (name "i")))
+    traverse_ rejectExpression ["a[]", "a[i", "a.(x)", "a->", "a->return", "f(,x)", "f(x,)"]
+
+expressionBoundaries :: Property
+expressionBoundaries = withTests 1 $ property $ do
+    let name = IdentifierExpression . Identifier
+    let choice = OperatorExpression (ConditionalApplication (name "y") (binary Comma (name "a") (name "b")) (name "c"))
+    let arguments = [assignment Assign (name "x") choice, name "z"]
+    let callee = OperatorExpression (CallApplication (name "f") arguments)
+    let index = binary Comma (name "i") (name "j")
+    checkExpression "f(x = y ? a, b : c, z)[i, j]" (OperatorExpression (SubscriptApplication callee index))
+    checkExpression
+        "a, b, c"
+        (binary Comma (binary Comma (name "a") (name "b")) (name "c"))
+
+operatorSpellings :: Property
+operatorSpellings = withTests 1 $ property $ do
+    let name = IdentifierExpression . Identifier
+    checkExpression "a>>=b" (assignment ShiftRightAssign (name "a") (name "b"))
+    checkExpression "a>>b>=c" (binary GreaterThanOrEqual (binary ShiftRight (name "a") (name "b")) (name "c"))
+    checkExpression
+        "a--->b"
+        (OperatorExpression (MemberApplication PointerMember (unary PostDecrement (name "a")) (Identifier "b")))
+    traverse_ rejectExpression ["a...b", "a%>b", "a ? b:: c"]
+
+conditionalOperators :: Property
+conditionalOperators = withTests 1 $ property $ do
+    let name = IdentifierExpression . Identifier
+    let conditional condition consequent alternative = OperatorExpression (ConditionalApplication condition consequent alternative)
+    checkExpression
+        "a = b ? c, d : e ? f : g, h"
+        ( binary
+            Comma
+            ( assignment
+                Assign
+                (name "a")
+                (conditional (name "b") (binary Comma (name "c") (name "d")) (conditional (name "e") (name "f") (name "g")))
+            )
+            (name "h")
+        )
+    traverse_
+        (\source -> checkExpression source (assignment Assign (binary Add (name "a") (name "b")) (name "c")))
+        ["a + b = c", "(a + b) = c"]
+    checkExpression "a ? b : c = d" (assignment Assign (conditional (name "a") (name "b") (name "c")) (name "d"))
+    traverse_ rejectExpression ["a ? b", "a ?: b"]
+
+sizeofExpressions :: Property
+sizeofExpressions = withTests 1 $ property $ do
+    let name = IdentifierExpression . Identifier
+    let sizeof = OperatorExpression . SizeofExpressionApplication
+    checkExpression
+        "sizeof x * y"
+        (binary Multiply (sizeof (name "x")) (name "y"))
+    checkExpression
+        "sizeof(x++)"
+        (sizeof (unary PostIncrement (name "x")))
+    checkExpression "sizeofValue" (name "sizeofValue")
+    traverse_ rejectExpression ["sizeof()", "sizeof(int)", "(int)x", "alignof(int)"]
+
 tests :: TestTree
 tests =
     testGroup
@@ -104,11 +192,19 @@ tests =
         [ testGroup
             "Operators"
             [ testPropertyNamed "Parses unary operators" "unaryOperators" unaryOperators
-            , testPropertyNamed "Parses binary operators" "binaryOperators" binaryOperators
+            , testPropertyNamed
+                "Parses binary and assignment operators"
+                "binaryAndAssignmentOperators"
+                binaryAndAssignmentOperators
             , testPropertyNamed
                 "Respects precedence, associativity and parentheses"
                 "precedenceAndAssociativity"
                 precedenceAndAssociativity
+            , testPropertyNamed "Parses postfix chains" "postfixOperators" postfixOperators
+            , testPropertyNamed "Respects expression boundaries" "expressionBoundaries" expressionBoundaries
+            , testPropertyNamed "Recognizes whole operator spellings" "operatorSpellings" operatorSpellings
+            , testPropertyNamed "Parses conditionals and assignment operands" "conditionalOperators" conditionalOperators
+            , testPropertyNamed "Parses sizeof expressions" "sizeofExpressions" sizeofExpressions
             ]
         , testGroup
             "Identifiers"
