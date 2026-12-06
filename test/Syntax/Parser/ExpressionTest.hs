@@ -6,18 +6,20 @@ module Syntax.Parser.ExpressionTest
 
 import Data.Foldable (traverse_)
 import Data.Text (Text)
+
 import Hedgehog (Property, PropertyT, annotate, failure, property, withTests, (===))
 import Test.Tasty (TestTree, testGroup)
 import Test.Tasty.Hedgehog (testPropertyNamed)
 import Text.Megaparsec (errorBundlePretty)
 
 import Cverity.Syntax.AST.Expression (Expression (..))
+import Cverity.Syntax.AST.Expression.Identifier (Identifier (Identifier))
 import Cverity.Syntax.AST.Expression.Literal
     ( IntegerBase (Decimal)
     , IntegerLength (DefaultLength)
     , IntegerLiteral (IntegerConstant)
     , IntegerSuffix (IntegerSuffix)
-    , Literal (IntegerLiteral)
+    , Literal (BooleanLiteral, IntegerLiteral)
     )
 import Cverity.Syntax.AST.Expression.Operator
     ( BinaryOperator (..)
@@ -71,14 +73,46 @@ precedenceAndAssociativity = withTests 1 $ property $ do
         "1 = 2 += 3, 4"
         (BinaryExpression Comma (BinaryExpression Assign one (BinaryExpression AddAssign two three)) (decimal 4))
 
+rejectExpression :: Text -> PropertyT IO ()
+rejectExpression source = do
+    annotate (show source)
+    case parseExpression "<expression>" source of
+        Left _ -> return ()
+        Right result -> annotate (show result) >> failure
+
+identifierExpressions :: Property
+identifierExpressions = withTests 1 $ property $ do
+    let name = IdentifierExpression . Identifier
+    checkExpression
+        "x + 2 * y"
+        (BinaryExpression Add (name "x") (BinaryExpression Multiply (decimal 2) (name "y")))
+    checkExpression "*p++" (UnaryExpression Dereference (UnaryExpression PostIncrement (name "p")))
+    rejectExpression "1name"
+
+keywordBoundaries :: Property
+keywordBoundaries = withTests 1 $ property $ do
+    let name = IdentifierExpression . Identifier
+    checkExpression "true" (Literal (BooleanLiteral True))
+    checkExpression "trueValue" (name "trueValue")
+    checkExpression "_Bool2 /* comment */" (name "_Bool2")
+    traverse_ rejectExpression ["return", "_Bool"]
+
 tests :: TestTree
 tests =
     testGroup
-        "Numeric expressions"
-        [ testPropertyNamed "Parses unary operators" "unaryOperators" unaryOperators
-        , testPropertyNamed "Parses binary operators" "binaryOperators" binaryOperators
-        , testPropertyNamed
-            "Respects precedence, associativity and parentheses"
-            "precedenceAndAssociativity"
-            precedenceAndAssociativity
+        "Expressions"
+        [ testGroup
+            "Operators"
+            [ testPropertyNamed "Parses unary operators" "unaryOperators" unaryOperators
+            , testPropertyNamed "Parses binary operators" "binaryOperators" binaryOperators
+            , testPropertyNamed
+                "Respects precedence, associativity and parentheses"
+                "precedenceAndAssociativity"
+                precedenceAndAssociativity
+            ]
+        , testGroup
+            "Identifiers"
+            [ testPropertyNamed "Parses names in expressions" "identifierExpressions" identifierExpressions
+            , testPropertyNamed "Respects keyword boundaries" "keywordBoundaries" keywordBoundaries
+            ]
         ]

@@ -8,7 +8,11 @@ import Text.Megaparsec (between)
 import Cverity.Syntax.AST.Expression (Expression)
 import Cverity.Syntax.Common (Parser)
 import Cverity.Syntax.Lexer (symbol)
+import Cverity.Syntax.Parser.Expression.Identifier (identifierExpression)
 import Cverity.Syntax.Parser.Expression.Literal (literalExpression)
 
 primary :: Parser Expression -> Parser Expression
-primary expression = literalExpression <|> between (symbol "(") (symbol ")") expression
+primary expression =
+    literalExpression
+        <|> identifierExpression
+        <|> between (symbol "(") (symbol ")") expression
