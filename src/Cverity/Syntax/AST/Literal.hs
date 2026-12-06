@@ -90,4 +90,6 @@ data Literal
     | FloatingLiteral FloatingLiteral
     | CharacterLiteral CharacterLiteral
     | StringLiteral StringLiteral
+    | BooleanLiteral Bool
+    | NullptrLiteral
     deriving (Eq, Show)

@@ -45,6 +45,8 @@ library cverity-core
 
                     , Cverity.Syntax.Lexer
                     , Cverity.Syntax.Lexer.Literal
+                    , Cverity.Syntax.Lexer.Literal.Bool
+                    , Cverity.Syntax.Lexer.Literal.Nullptr
                     , Cverity.Syntax.Lexer.Literal.Number
                     , Cverity.Syntax.Lexer.Literal.Character
                     , Cverity.Syntax.Lexer.Literal.String
@@ -76,7 +78,9 @@ test-suite cverity-test
 
     hs-source-dirs:   test
     main-is:          Main.hs
-    other-modules:    Syntax.Lexer.Literal.CharacterTest
+    other-modules:    Syntax.Lexer.Literal.BoolTest
+                    , Syntax.Lexer.Literal.CharacterTest
+                    , Syntax.Lexer.Literal.NullptrTest
                     , Syntax.Lexer.Literal.NumberTest
                     , Syntax.Lexer.Literal.StringTest
     type:             exitcode-stdio-1.0
