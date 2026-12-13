@@ -5,7 +5,9 @@ module Syntax.Parser.ExpressionTest
     ) where
 
 import Data.Foldable (traverse_)
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import Data.Text (Text)
+import Data.Text qualified as Text
 
 import Hedgehog (Property, PropertyT, annotate, failure, property, withTests, (===))
 import Test.Tasty (TestTree, testGroup)
@@ -32,6 +34,12 @@ import Cverity.Syntax.AST.Expression.Operator
     , assignmentOperatorText
     , binaryOperatorText
     , unaryOperatorText
+    )
+import Cverity.Syntax.AST.TypeName
+    ( PointerLayer (PointerLayer)
+    , TypeName (TypeName)
+    , TypeQualifier (ConstQualifier, VolatileQualifier)
+    , TypeSpecifier (..)
     )
 import Cverity.Syntax.Parser (parseExpression)
 
@@ -183,7 +191,45 @@ sizeofExpressions = withTests 1 $ property $ do
         "sizeof(x++)"
         (sizeof (unary PostIncrement (name "x")))
     checkExpression "sizeofValue" (name "sizeofValue")
-    traverse_ rejectExpression ["sizeof()", "sizeof(int)", "(int)x", "alignof(int)"]
+    checkExpression "sizeof(p)" (sizeof (name "p"))
+    rejectExpression "sizeof()"
+
+typeOperators :: Property
+typeOperators = withTests 1 $ property $ do
+    let name = IdentifierExpression . Identifier
+    let int = TypeName [] (IntSpecifier :| []) []
+    let cast target operand = OperatorExpression (CastApplication target operand)
+    checkExpression "(int)*p" (cast int (unary Dereference (name "p")))
+    checkExpression "(x)*p" (binary Multiply (name "x") (name "p"))
+    checkExpression
+        "(int)(long)x * y"
+        (binary Multiply (cast int (cast (TypeName [] (LongSpecifier :| []) []) (name "x"))) (name "y"))
+    checkExpression "-(int)x" (unary Negate (cast int (name "x")))
+    checkExpression
+        "sizeof(long const unsigned int * volatile * const)"
+        ( OperatorExpression $
+            SizeofTypeApplication $
+                TypeName
+                    [ConstQualifier]
+                    (LongSpecifier :| [UnsignedSpecifier, IntSpecifier])
+                    [PointerLayer [VolatileQualifier], PointerLayer [ConstQualifier]]
+        )
+    checkExpression "sizeof(long long)" $
+        OperatorExpression (SizeofTypeApplication (TypeName [] (LongSpecifier :| [LongSpecifier]) []))
+    checkExpression "_Alignof(int *)" $
+        OperatorExpression (AlignofApplication (TypeName [] (IntSpecifier :| []) [PointerLayer []]))
+    checkExpression "alignof(unsigned long)" $
+        OperatorExpression (AlignofApplication (TypeName [] (UnsignedSpecifier :| [LongSpecifier]) []))
+    traverse_ rejectExpression ["alignof(x)", "++(int)x", "(int)", "sizeof(const)"]
+
+invalidTypeSpecifiers :: Property
+invalidTypeSpecifiers = withTests 1 $ property $ do
+    let check source = do
+            annotate (show source)
+            case parseExpression "<expression>" source of
+                Left err -> Text.isInfixOf "invalid combination of type specifiers" (Text.pack (errorBundlePretty err)) === True
+                Right result -> annotate (show result) >> failure
+    traverse_ check ["sizeof(int int)", "alignof(unsigned float)", "(long long long)x"]
 
 tests :: TestTree
 tests =
@@ -205,6 +251,8 @@ tests =
             , testPropertyNamed "Recognizes whole operator spellings" "operatorSpellings" operatorSpellings
             , testPropertyNamed "Parses conditionals and assignment operands" "conditionalOperators" conditionalOperators
             , testPropertyNamed "Parses sizeof expressions" "sizeofExpressions" sizeofExpressions
+            , testPropertyNamed "Parses type operands and casts" "typeOperators" typeOperators
+            , testPropertyNamed "Rejects invalid type specifier combinations" "invalidTypeSpecifiers" invalidTypeSpecifiers
             ]
         , testGroup
             "Identifiers"

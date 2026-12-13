@@ -16,7 +16,7 @@ import Cverity.Syntax.AST.Expression.MemberAccess (MemberAccess (DirectMember, P
 import Cverity.Syntax.AST.Expression.Operator
     ( AssignmentOperator
     , BinaryOperator (..)
-    , UnaryOperator
+    , UnaryOperator (PreDecrement, PreIncrement)
     , UnaryPosition (..)
     , assignmentOperatorText
     , binaryOperatorText
@@ -24,11 +24,12 @@ import Cverity.Syntax.AST.Expression.Operator
     , unaryPosition
     )
 import Cverity.Syntax.Common (Parser)
-import Cverity.Syntax.Keyword (Keyword (KwSizeof))
+import Cverity.Syntax.Keyword (Keyword (KwAlignof, KwSizeof))
 import Cverity.Syntax.Lexer (keyword, lexeme, symbol)
 import Cverity.Syntax.Lexer.Identifier (identifier)
 import Cverity.Syntax.Lexer.Punctuator (punctuator)
 import Cverity.Syntax.Parser.Expression.Primary (primary)
+import Cverity.Syntax.Parser.TypeName (parenthesizedTypeName)
 
 operatorFrom :: Map Text operator -> Parser operator
 operatorFrom operators = lexeme $ try $ do
@@ -54,16 +55,33 @@ unaryOperatorAt :: UnaryPosition -> Parser UnaryOperator
 unaryOperatorAt position =
     operatorFrom (Map.findWithDefault Map.empty position unaryOperators)
 
+typeCast :: Parser Expression
+typeCast = do
+    target <- parenthesizedTypeName
+    operand <- expressionWithCast
+    return (OperatorExpression (CastApplication target operand))
+
 prefixExpression :: Parser Expression
 prefixExpression = do
     operator <- unaryOperatorAt PrefixPosition
-    operand <- unaryExpression
+    operand <- case operator of
+        PreIncrement -> unaryExpression
+        PreDecrement -> unaryExpression
+        _ -> expressionWithCast
     return (OperatorExpression (UnaryApplication operator operand))
 
 sizeofExpression :: Parser Expression
 sizeofExpression = do
     _ <- keyword KwSizeof
-    OperatorExpression . SizeofExpressionApplication <$> unaryExpression
+    OperatorExpression
+        <$> ( SizeofTypeApplication <$> parenthesizedTypeName
+                <|> SizeofExpressionApplication <$> unaryExpression
+            )
+
+alignofExpression :: Parser Expression
+alignofExpression = do
+    _ <- keyword KwAlignof
+    OperatorExpression . AlignofApplication <$> parenthesizedTypeName
 
 subscriptSuffix :: Parser (Expression -> Expression)
 subscriptSuffix = do
@@ -96,7 +114,10 @@ postfixExpression = do
     return (foldl' (flip ($)) base suffixes)
 
 unaryExpression :: Parser Expression
-unaryExpression = prefixExpression <|> sizeofExpression <|> postfixExpression
+unaryExpression = prefixExpression <|> sizeofExpression <|> alignofExpression <|> postfixExpression
+
+expressionWithCast :: Parser Expression
+expressionWithCast = typeCast <|> unaryExpression
 
 data OperatorLevel
     = CommaLevel
@@ -148,7 +169,7 @@ operatorTable :: [[Expr.Operator Parser Expression]]
 operatorTable = map operatorRow (reverse [LogicalOrLevel .. MultiplicativeLevel])
 
 infixExpression :: Parser Expression
-infixExpression = Expr.makeExprParser unaryExpression operatorTable
+infixExpression = Expr.makeExprParser expressionWithCast operatorTable
 
 conditionalSuffix :: Parser (Expression -> Expression)
 conditionalSuffix = do

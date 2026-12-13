@@ -15,10 +15,15 @@ equality       ::= relational (("==" | "!=") spacing relational)*
 relational     ::= shift (("<" | "<=" | ">" | ">=") spacing shift)*
 shift          ::= additive (("<<" | ">>") spacing additive)*
 additive       ::= multiplicative (("+" | "-") spacing multiplicative)*
-multiplicative ::= unary (("*" | "/" | "%") spacing unary)*
+multiplicative ::= cast (("*" | "/" | "%") spacing cast)*
+cast           ::= unary | parenthesized-type cast
 unary          ::= postfix
-                 | ("++" | "--" | "+" | "-" | "!" | "~" | "&" | "*") spacing unary
-                 | "sizeof" spacing unary
+                 | ("++" | "--") spacing unary
+                 | ("+" | "-" | "!" | "~" | "&" | "*") spacing cast
+                 | "sizeof" spacing (parenthesized-type | unary)
+                 | ("alignof" | "_Alignof") spacing parenthesized-type
+parenthesized-type ::= "(" spacing type-name ")" spacing
+type-name      ::= type-qualifier* type-specifier (type-qualifier | type-specifier)* ("*" spacing type-qualifier*)*
 postfix        ::= atom postfix-suffix*
 postfix-suffix ::= ("[" | "<:") spacing expression ("]" | ":>") spacing
                  | "(" spacing arguments? ")" spacing
