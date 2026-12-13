@@ -45,6 +45,9 @@ typeSpecifiersStartingWith start = do
                 return (qualifiers, first :| remaining)
             | otherwise -> fail "invalid combination of type specifiers"
 
+typeSpecifiers :: Parser ([TypeQualifier], NonEmpty TypeSpecifier)
+typeSpecifiers = typeSpecifiersStartingWith typeWord
+
 typeNameStartingWith :: Parser (Either TypeQualifier TypeSpecifier) -> Parser TypeName
 typeNameStartingWith start = do
     (qualifiers, specifiers) <- typeSpecifiersStartingWith start

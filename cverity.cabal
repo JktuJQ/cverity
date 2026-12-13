@@ -64,6 +64,7 @@ library cverity-core
 
                     , Cverity.Syntax.Parser
                     , Cverity.Syntax.Parser.Declaration
+                    , Cverity.Syntax.Parser.Declaration.Declarators
                     , Cverity.Syntax.Parser.Expression
                     , Cverity.Syntax.Parser.Expression.Identifier
                     , Cverity.Syntax.Parser.Expression.Literal
@@ -94,6 +95,7 @@ test-suite cverity-test
     hs-source-dirs:   test
     main-is:          Main.hs
     other-modules:    Syntax.Lexer.LiteralTest
+                    , Syntax.Parser.DeclarationTest
                     , Syntax.Parser.ExpressionTest
     type:             exitcode-stdio-1.0
 

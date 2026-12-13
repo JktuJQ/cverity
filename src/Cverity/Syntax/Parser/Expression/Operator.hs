@@ -3,7 +3,6 @@
 module Cverity.Syntax.Parser.Expression.Operator where
 
 import Control.Applicative (empty, many, optional, (<|>))
-import Control.Monad (guard)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
@@ -28,7 +27,7 @@ import Cverity.Syntax.Common (Parser)
 import Cverity.Syntax.Keyword (Keyword (KwAlignof, KwSizeof))
 import Cverity.Syntax.Lexer (keyword, lexeme, symbol)
 import Cverity.Syntax.Lexer.Identifier (identifier)
-import Cverity.Syntax.Lexer.Punctuator (punctuator)
+import Cverity.Syntax.Lexer.Punctuator (punctuator, punctuatorSymbol)
 import Cverity.Syntax.Parser.Expression.Primary (primary)
 import Cverity.Syntax.Parser.TypeName (parenthesizedTypeName)
 
@@ -36,11 +35,6 @@ operatorFrom :: Map Text operator -> Parser operator
 operatorFrom operators = lexeme $ try $ do
     spelling <- punctuator
     maybe empty return (Map.lookup spelling operators)
-
-operatorSymbol :: Text -> Parser ()
-operatorSymbol spelling = lexeme $ try $ do
-    actual <- punctuator
-    guard (actual == spelling)
 
 operatorsByGroup
     :: Ord group => (operator -> group) -> (operator -> Text) -> [operator] -> Map group (Map Text operator)
@@ -86,7 +80,7 @@ alignofExpression = do
 
 subscriptSuffix :: Parser (Expression -> Expression)
 subscriptSuffix = do
-    index <- between (symbol "[" <|> symbol "<:") (symbol "]" <|> symbol ":>") fullExpression
+    index <- between (punctuatorSymbol "[") (punctuatorSymbol "]") fullExpression
     return (\base -> OperatorExpression (SubscriptApplication base index))
 
 callSuffix :: Parser (Expression -> Expression)
@@ -96,7 +90,7 @@ callSuffix = do
 
 memberSuffix :: Parser (Expression -> Expression)
 memberSuffix = do
-    access <- DirectMember <$ operatorSymbol "." <|> PointerMember <$ operatorSymbol "->"
+    access <- DirectMember <$ punctuatorSymbol "." <|> PointerMember <$ punctuatorSymbol "->"
     field <- identifier
     return (\base -> OperatorExpression (MemberApplication access base field))
 
@@ -174,9 +168,9 @@ infixExpression = Expr.makeExprParser expressionWithCast operatorTable
 
 conditionalSuffix :: Parser (Expression -> Expression)
 conditionalSuffix = do
-    _ <- operatorSymbol "?"
+    _ <- punctuatorSymbol "?"
     trueCase <- fullExpression
-    _ <- operatorSymbol ":"
+    _ <- punctuatorSymbol ":"
     falseCase <- expressionWithConditional
     return (\condition -> OperatorExpression (ConditionalApplication condition trueCase falseCase))
 

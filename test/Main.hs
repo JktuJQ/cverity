@@ -5,6 +5,7 @@ module Main
 import Test.Tasty (defaultMain, testGroup)
 
 import Syntax.Lexer.LiteralTest qualified as LiteralTest
+import Syntax.Parser.DeclarationTest qualified as DeclarationTest
 import Syntax.Parser.ExpressionTest qualified as ExpressionTest
 
 main :: IO ()
@@ -13,5 +14,6 @@ main =
         testGroup
             "Cverity"
             [ LiteralTest.tests
+            , DeclarationTest.tests
             , ExpressionTest.tests
             ]
