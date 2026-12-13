@@ -1,0 +1,112 @@
+{-# LANGUAGE OverloadedStrings #-}
+
+module Cverity.Syntax.Parser.TypeName.TypeShapes where
+
+import Control.Applicative (many, optional, (<|>))
+import Control.Monad (guard)
+import Data.List.NonEmpty (NonEmpty ((:|)))
+import Data.Maybe (fromMaybe)
+
+import Text.Megaparsec (between, try)
+
+import Cverity.Syntax.AST.Expression (Expression)
+import Cverity.Syntax.AST.TypeName.Qualifiers (PointerLayer (PointerLayer), TypeQualifier)
+import Cverity.Syntax.AST.TypeName.TypeShapes
+    ( ArrayBound (..)
+    , ArrayShape (ArrayShape)
+    , FunctionParameters (..)
+    , FunctionShape (FunctionShape)
+    , Parameter (..)
+    , ParameterShape (NamedParameter, UnnamedParameter)
+    , PointerShape (PointerShape)
+    , TypeShape (..)
+    )
+import Cverity.Syntax.Common (Parser)
+import Cverity.Syntax.Keyword (Keyword (KwStatic))
+import Cverity.Syntax.Lexer (keyword, symbol)
+import Cverity.Syntax.Lexer.Identifier (identifier)
+import Cverity.Syntax.Lexer.Punctuator (punctuatorSymbol)
+import {-# SOURCE #-} Cverity.Syntax.Parser.Expression (expressionWithAssignment)
+import Cverity.Syntax.Parser.TypeName.SpecifierQualifierList (specifierQualifierList, typeQualifier)
+
+pointerLayer :: Parser PointerLayer
+pointerLayer = PointerLayer <$> (symbol "*" *> many typeQualifier)
+
+pointerShape :: Parser (TypeShape Expression name) -> Parser (TypeShape Expression name)
+pointerShape base = do
+    first <- pointerLayer
+    rest <- many pointerLayer
+    Pointer . PointerShape (first :| rest) <$> base
+
+arrayBound :: Bool -> Parser (ArrayBound Expression)
+arrayBound allowStar = do
+    let sizedBound = ExpressionBound <$> expressionWithAssignment
+    let explicitBound =
+            if allowStar
+                then try sizedBound <|> (UnspecifiedVariableBound <$ punctuatorSymbol "*")
+                else sizedBound
+    fromMaybe OmittedBound <$> optional explicitBound
+
+arrayContents :: Bool -> Parser ([TypeQualifier], ArrayBound Expression)
+arrayContents allowQualifiedStar = do
+    leadingStatic <- optional (keyword KwStatic)
+    qualifiers <- many typeQualifier
+    static <- case leadingStatic of
+        Just _ -> return leadingStatic
+        Nothing -> optional (keyword KwStatic)
+    bound <- case static of
+        Just _ -> StaticBound <$> expressionWithAssignment
+        Nothing -> arrayBound (allowQualifiedStar || null qualifiers)
+    return (qualifiers, bound)
+
+arraySuffix :: Bool -> Parser (TypeShape Expression name -> TypeShape Expression name)
+arraySuffix allowQualifiedStar = do
+    (qualifiers, bound) <-
+        between (punctuatorSymbol "[") (punctuatorSymbol "]") (arrayContents allowQualifiedStar)
+    return (\base -> Array (ArrayShape base qualifiers bound))
+
+parameter :: Parser (Parameter Expression)
+parameter = do
+    (qualifiers, specifiers) <- specifierQualifierList
+    shape <-
+        try (NamedParameter <$> typeShapeWith identifier)
+            <|> UnnamedParameter <$> optional abstractTypeShape
+    return (Parameter qualifiers specifiers shape)
+
+remainingParameters :: [Parameter Expression] -> Parser (FunctionParameters Expression)
+remainingParameters reversed = do
+    comma <- optional (symbol ",")
+    case comma of
+        Nothing -> return (FixedParameters (reverse reversed))
+        Just _ ->
+            (VariadicParameters (reverse reversed) <$ punctuatorSymbol "...")
+                <|> (parameter >>= \next -> remainingParameters (next : reversed))
+
+functionParameters :: Parser (FunctionParameters Expression)
+functionParameters =
+    (VariadicParameters [] <$ punctuatorSymbol "...")
+        <|> (parameter >>= \first -> remainingParameters [first])
+        <|> return (FixedParameters [])
+
+functionSuffix :: Parser (TypeShape Expression name -> TypeShape Expression name)
+functionSuffix = do
+    parameters <- between (symbol "(") (symbol ")") functionParameters
+    return (\base -> Function (FunctionShape base parameters))
+
+typeShapeWith :: Parser name -> Parser (TypeShape Expression name)
+typeShapeWith name =
+    let direct = do
+            base <- (TypeNameSlot <$> name) <|> between (symbol "(") (symbol ")") (typeShapeWith name)
+            suffixes <- many (arraySuffix True <|> functionSuffix)
+            return (foldl' (flip ($)) base suffixes)
+     in pointerShape direct <|> direct
+
+abstractTypeShape :: Parser (TypeShape Expression ())
+abstractTypeShape =
+    let direct = do
+            nested <- optional (try (between (symbol "(") (symbol ")") abstractTypeShape))
+            suffixes <- many (arraySuffix False <|> functionSuffix)
+            let base = fromMaybe (TypeNameSlot ()) nested
+            guard (not (null suffixes && null nested))
+            return (foldl' (flip ($)) base suffixes)
+     in pointerShape (fromMaybe (TypeNameSlot ()) <$> optional direct) <|> direct

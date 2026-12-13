@@ -128,8 +128,8 @@ data Operator expression
     | CallApplication expression [expression]
     | MemberApplication MemberAccess expression Identifier
     | ConditionalApplication expression expression expression
-    | CastApplication TypeName expression
+    | CastApplication (TypeName expression) expression
     | SizeofExpressionApplication expression
-    | SizeofTypeApplication TypeName
-    | AlignofApplication TypeName
+    | SizeofTypeApplication (TypeName expression)
+    | AlignofApplication (TypeName expression)
     deriving (Eq, Show)

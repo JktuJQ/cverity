@@ -3,16 +3,17 @@
 module Cverity.Syntax.Parser.Expression.Primary where
 
 import Control.Applicative ((<|>))
+
 import Text.Megaparsec (between)
 
-import Cverity.Syntax.AST.Expression (Expression)
+import Cverity.Syntax.AST.Expression (Expression (IdentifierExpression, Literal))
 import Cverity.Syntax.Common (Parser)
 import Cverity.Syntax.Lexer (symbol)
-import Cverity.Syntax.Parser.Expression.Identifier (identifierExpression)
-import Cverity.Syntax.Parser.Expression.Literal (literalExpression)
+import Cverity.Syntax.Lexer.Identifier (identifier)
+import Cverity.Syntax.Lexer.Literal (literal)
 
 primary :: Parser Expression -> Parser Expression
 primary expression =
-    literalExpression
-        <|> identifierExpression
+    Literal <$> literal
+        <|> IdentifierExpression <$> identifier
         <|> between (symbol "(") (symbol ")") expression

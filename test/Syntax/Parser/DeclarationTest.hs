@@ -14,7 +14,6 @@ import Test.Tasty.Hedgehog (testPropertyNamed)
 import Text.Megaparsec (errorBundlePretty)
 
 import Cverity.Syntax.AST.Declaration (Declaration (Declaration))
-import Cverity.Syntax.AST.Declaration.Declarator
 import Cverity.Syntax.AST.Expression (Expression (IdentifierExpression, Literal, OperatorExpression))
 import Cverity.Syntax.AST.Expression.Identifier (Identifier (Identifier))
 import Cverity.Syntax.AST.Expression.Literal
@@ -30,14 +29,11 @@ import Cverity.Syntax.AST.Expression.Operator
     , UnaryOperator (Dereference)
     )
 import Cverity.Syntax.AST.TypeName
-    ( PointerLayer (PointerLayer)
-    , TypeQualifier (ConstQualifier, RestrictQualifier, VolatileQualifier)
-    , TypeSpecifier (CharSpecifier, IntSpecifier)
-    )
 import Cverity.Syntax.Common (Parser)
 import Cverity.Syntax.Parser (parse)
 import Cverity.Syntax.Parser.Declaration (declaration)
-import Cverity.Syntax.Parser.Declaration.Declarators (abstractDeclarator, declarator, namedDeclarator)
+import Cverity.Syntax.Parser.Declaration.Declarators (declarator)
+import Cverity.Syntax.Parser.TypeName.TypeShapes (abstractTypeShape)
 
 checkParse :: (Eq a, Show a) => Parser a -> Text -> a -> PropertyT IO ()
 checkParse parser source expected = do
@@ -53,7 +49,7 @@ rejectParse parser source = do
         Left _ -> return ()
         Right actual -> annotate (show actual) >> failure
 
-checkDeclarator :: Text -> Declarator Expression Identifier -> PropertyT IO ()
+checkDeclarator :: Text -> TypeShape Expression Identifier -> PropertyT IO ()
 checkDeclarator = checkParse declarator
 
 decimal :: Integer -> Expression
@@ -61,30 +57,29 @@ decimal value = Literal (IntegerLiteral (IntegerConstant Decimal value (IntegerS
 
 namedDeclarators :: Property
 namedDeclarators = withTests 1 $ property $ do
-    let name = DeclaratorName . Identifier
-    traverse_ (\spelling -> checkParse namedDeclarator spelling (name spelling)) ["a", "_p", "value2", "intValue"]
+    let name = TypeNameSlot . Identifier
+    traverse_ (\spelling -> checkDeclarator spelling (name spelling)) ["a", "_p", "value2", "intValue"]
     checkDeclarator "((p))" (name "p")
-    traverse_ (rejectParse namedDeclarator) ["", "int", "1name", "*p", "a[3]", "f()"]
-    traverse_ (rejectParse declarator) ["()", "(*);", "int"]
+    traverse_ (rejectParse declarator) ["", "int", "1name", "()", "(*);"]
 
 pointerLayers :: Property
 pointerLayers = withTests 1 $ property $ do
-    let name = DeclaratorName (Identifier "p")
+    let name = TypeNameSlot (Identifier "p")
     let layers = PointerLayer [ConstQualifier] :| [PointerLayer [VolatileQualifier, RestrictQualifier]]
-    checkDeclarator "* const * volatile restrict p" (Pointer (PointerDeclarator layers name))
+    checkDeclarator "* const * volatile restrict p" (Pointer (PointerShape layers name))
 
 pointerAndArrayGrouping :: Property
 pointerAndArrayGrouping = withTests 1 $ property $ do
-    let name = DeclaratorName (Identifier "a")
-    let pointer base = Pointer (PointerDeclarator (PointerLayer [] :| []) base)
-    let array size base = Array (ArrayDeclarator base [] (ExpressionBound (decimal size)))
+    let name = TypeNameSlot (Identifier "a")
+    let pointer base = Pointer (PointerShape (PointerLayer [] :| []) base)
+    let array size base = Array (ArrayShape base [] (ExpressionBound (decimal size)))
     checkDeclarator "*a[3]" (pointer (array 3 name))
     checkDeclarator "(*a)[3]" (array 3 (pointer name))
     checkDeclarator "a[3][4]" (array 4 (array 3 name))
 
 arrayBounds :: Property
 arrayBounds = withTests 1 $ property $ do
-    let array qualifiers bound = Array (ArrayDeclarator (DeclaratorName (Identifier "a")) qualifiers bound)
+    let array qualifiers bound = Array (ArrayShape (TypeNameSlot (Identifier "a")) qualifiers bound)
     let size = IdentifierExpression (Identifier "n")
     let dereference = OperatorExpression (UnaryApplication Dereference size)
     checkDeclarator "a[]" (array [] OmittedBound)
@@ -98,9 +93,9 @@ arrayBounds = withTests 1 $ property $ do
 
 functionParameterOrder :: Property
 functionParameterOrder = withTests 1 $ property $ do
-    let first = Parameter [] (IntSpecifier :| []) (NamedParameter (DeclaratorName (Identifier "count")))
+    let first = Parameter [] (IntSpecifier :| []) (NamedParameter (TypeNameSlot (Identifier "count")))
     let second = Parameter [] (CharSpecifier :| []) (UnnamedParameter Nothing)
-    let function parameters = Function (FunctionDeclarator (DeclaratorName (Identifier "f")) parameters)
+    let function parameters = Function (FunctionShape (TypeNameSlot (Identifier "f")) parameters)
     checkDeclarator "f()" (function (FixedParameters []))
     checkDeclarator "f(...)" (function (VariadicParameters []))
     checkDeclarator "f(int count, char)" (function (FixedParameters [first, second]))
@@ -108,22 +103,22 @@ functionParameterOrder = withTests 1 $ property $ do
 
 abstractParameters :: Property
 abstractParameters = withTests 1 $ property $ do
-    let pointer base = Pointer (PointerDeclarator (PointerLayer [] :| []) base)
-    let hole = DeclaratorName ()
-    let array = Array (ArrayDeclarator (pointer hole) [] (ExpressionBound (decimal 3)))
-    let named = Parameter [] (IntSpecifier :| []) (NamedParameter (DeclaratorName (Identifier "n")))
-    let callback = Function (FunctionDeclarator (pointer hole) (FixedParameters [named]))
+    let pointer base = Pointer (PointerShape (PointerLayer [] :| []) base)
+    let hole = TypeNameSlot ()
+    let array = Array (ArrayShape (pointer hole) [] (ExpressionBound (decimal 3)))
+    let named = Parameter [] (IntSpecifier :| []) (NamedParameter (TypeNameSlot (Identifier "n")))
+    let callback = Function (FunctionShape (pointer hole) (FixedParameters [named]))
     let unnamed base = Parameter [] (IntSpecifier :| []) (UnnamedParameter (Just base))
-    let function = FunctionDeclarator (DeclaratorName (Identifier "f"))
-    checkParse abstractDeclarator "*" (pointer hole)
-    checkParse abstractDeclarator "[*]" (Array (ArrayDeclarator hole [] UnspecifiedVariableBound))
-    checkParse abstractDeclarator "()" (Function (FunctionDeclarator hole (FixedParameters [])))
+    let function = FunctionShape (TypeNameSlot (Identifier "f"))
+    checkParse abstractTypeShape "*" (pointer hole)
+    checkParse abstractTypeShape "[*]" (Array (ArrayShape hole [] UnspecifiedVariableBound))
+    checkParse abstractTypeShape "()" (Function (FunctionShape hole (FixedParameters [])))
     checkDeclarator "f(int *, int (*)[3], int (*)(int n))" $
         Function (function (FixedParameters [unnamed (pointer hole), unnamed array, unnamed callback]))
     checkDeclarator "(*fp)(int)" $
         Function
-            ( FunctionDeclarator
-                (pointer (DeclaratorName (Identifier "fp")))
+            ( FunctionShape
+                (pointer (TypeNameSlot (Identifier "fp")))
                 (FixedParameters [Parameter [] (IntSpecifier :| []) (UnnamedParameter Nothing)])
             )
 
@@ -131,17 +126,17 @@ malformedDeclarators :: Property
 malformedDeclarators = withTests 1 $ property $ do
     traverse_ (rejectParse declarator) ["*", "(*a[3]", "a[3", "a[1,2]", "f(int,)", "f(int ...)", "f(..., int)"]
     traverse_ (rejectParse declarator) ["a[static]", "a[static const static 4]", "a[const static volatile 4]"]
-    traverse_ (rejectParse abstractDeclarator) ["", "a", "[const *]"]
+    traverse_ (rejectParse abstractTypeShape) ["", "a", "[const *]"]
 
 declarationInitializers :: Property
 declarationInitializers = withTests 1 $ property $ do
-    let name = DeclaratorName . Identifier
-    let pointer = Pointer (PointerDeclarator (PointerLayer [] :| []) (name "p"))
+    let name = TypeNameSlot . Identifier
+    let pointer = Pointer (PointerShape (PointerLayer [] :| []) (name "p"))
     let values = OperatorExpression (BinaryApplication Comma (decimal 2) (decimal 3))
     let declarators =
-            InitDeclarator pointer Nothing
-                :| [ InitDeclarator (name "q") (Just (decimal 1))
-                   , InitDeclarator (name "r") (Just values)
+            (pointer, Nothing)
+                :| [ (name "q", Just (decimal 1))
+                   , (name "r", Just values)
                    ]
     checkParse declaration "const int *p, q = 1, r = (2, 3);" $
         Declaration [ConstQualifier] (IntSpecifier :| []) declarators
@@ -149,30 +144,30 @@ declarationInitializers = withTests 1 $ property $ do
 
 functionDeclarations :: Property
 functionDeclarations = withTests 1 $ property $ do
-    let name = DeclaratorName . Identifier
-    let pointer = Pointer . PointerDeclarator (PointerLayer [] :| [])
+    let name = TypeNameSlot . Identifier
+    let pointer = Pointer . PointerShape (PointerLayer [] :| [])
     let parameter = Parameter [] (IntSpecifier :| []) (NamedParameter (name "n"))
-    let function base = Function (FunctionDeclarator base (FixedParameters [parameter]))
+    let function base = Function (FunctionShape base (FixedParameters [parameter]))
     let intDeclaration entry = Declaration [] (IntSpecifier :| []) (entry :| [])
     checkParse declaration "int f(int n);" $
-        intDeclaration (InitDeclarator (function (name "f")) Nothing)
+        intDeclaration (function (name "f"), Nothing)
     checkParse declaration "int *f(int n);" $
-        intDeclaration (InitDeclarator (pointer (function (name "f"))) Nothing)
+        intDeclaration (pointer (function (name "f")), Nothing)
     checkParse declaration "int (*fp)(int n) = nullptr;" $
-        intDeclaration (InitDeclarator (function (pointer (name "fp"))) (Just (Literal NullptrLiteral)))
+        intDeclaration (function (pointer (name "fp")), Just (Literal NullptrLiteral))
     traverse_ (rejectParse declaration) ["int f(int n)", "int f(int n,);", "int f(int n); int g();"]
 
 multipleDeclarators :: Property
 multipleDeclarators = withTests 1 $ property $ do
-    let name = DeclaratorName . Identifier
-    let array = Array (ArrayDeclarator (name "a") [] (ExpressionBound (decimal 3)))
-    let pointer = Pointer (PointerDeclarator (PointerLayer [VolatileQualifier] :| []) (name "p"))
-    let function = Function (FunctionDeclarator (name "f") (FixedParameters []))
+    let name = TypeNameSlot . Identifier
+    let array = Array (ArrayShape (name "a") [] (ExpressionBound (decimal 3)))
+    let pointer = Pointer (PointerShape (PointerLayer [VolatileQualifier] :| []) (name "p"))
+    let function = Function (FunctionShape (name "f") (FixedParameters []))
     let declarators =
-            InitDeclarator array Nothing
-                :| [ InitDeclarator pointer (Just (Literal NullptrLiteral))
-                   , InitDeclarator function Nothing
-                   , InitDeclarator (name "x") (Just (decimal 7))
+            (array, Nothing)
+                :| [ (pointer, Just (Literal NullptrLiteral))
+                   , (function, Nothing)
+                   , (name "x", Just (decimal 7))
                    ]
     checkParse declaration "const int a[3], *volatile p = nullptr, f(), x = 7;" $
         Declaration [ConstQualifier] (IntSpecifier :| []) declarators

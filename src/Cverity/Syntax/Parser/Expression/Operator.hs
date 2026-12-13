@@ -2,7 +2,7 @@
 
 module Cverity.Syntax.Parser.Expression.Operator where
 
-import Control.Applicative (empty, many, optional, (<|>))
+import Control.Applicative (empty, many, (<|>))
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
@@ -28,8 +28,15 @@ import Cverity.Syntax.Keyword (Keyword (KwAlignof, KwSizeof))
 import Cverity.Syntax.Lexer (keyword, lexeme, symbol)
 import Cverity.Syntax.Lexer.Identifier (identifier)
 import Cverity.Syntax.Lexer.Punctuator (punctuator, punctuatorSymbol)
+import {-# SOURCE #-} Cverity.Syntax.Parser.Expression
+    ( expression
+    , expressionWithAssignment
+    , expressionWithCast
+    , expressionWithConditional
+    , unaryExpression
+    )
 import Cverity.Syntax.Parser.Expression.Primary (primary)
-import Cverity.Syntax.Parser.TypeName (parenthesizedTypeName)
+import Cverity.Syntax.Parser.TypeName (typeName)
 
 operatorFrom :: Map Text operator -> Parser operator
 operatorFrom operators = lexeme $ try $ do
@@ -50,37 +57,9 @@ unaryOperatorAt :: UnaryPosition -> Parser UnaryOperator
 unaryOperatorAt position =
     operatorFrom (Map.findWithDefault Map.empty position unaryOperators)
 
-typeCast :: Parser Expression
-typeCast = do
-    target <- parenthesizedTypeName
-    operand <- expressionWithCast
-    return (OperatorExpression (CastApplication target operand))
-
-prefixExpression :: Parser Expression
-prefixExpression = do
-    operator <- unaryOperatorAt PrefixPosition
-    operand <- case operator of
-        PreIncrement -> unaryExpression
-        PreDecrement -> unaryExpression
-        _ -> expressionWithCast
-    return (OperatorExpression (UnaryApplication operator operand))
-
-sizeofExpression :: Parser Expression
-sizeofExpression = do
-    _ <- keyword KwSizeof
-    OperatorExpression
-        <$> ( SizeofTypeApplication <$> parenthesizedTypeName
-                <|> SizeofExpressionApplication <$> unaryExpression
-            )
-
-alignofExpression :: Parser Expression
-alignofExpression = do
-    _ <- keyword KwAlignof
-    OperatorExpression . AlignofApplication <$> parenthesizedTypeName
-
 subscriptSuffix :: Parser (Expression -> Expression)
 subscriptSuffix = do
-    index <- between (punctuatorSymbol "[") (punctuatorSymbol "]") fullExpression
+    index <- between (punctuatorSymbol "[") (punctuatorSymbol "]") expression
     return (\base -> OperatorExpression (SubscriptApplication base index))
 
 callSuffix :: Parser (Expression -> Expression)
@@ -102,17 +81,45 @@ postfixUpdateSuffix = do
 postfixSuffix :: Parser (Expression -> Expression)
 postfixSuffix = subscriptSuffix <|> callSuffix <|> memberSuffix <|> postfixUpdateSuffix
 
-postfixExpression :: Parser Expression
-postfixExpression = do
-    base <- primary fullExpression
+postfixContinuation :: Expression -> Parser Expression
+postfixContinuation base = do
     suffixes <- many postfixSuffix
     return (foldl' (flip ($)) base suffixes)
 
-unaryExpression :: Parser Expression
-unaryExpression = prefixExpression <|> sizeofExpression <|> alignofExpression <|> postfixExpression
+postfixExpression :: Parser Expression
+postfixExpression = primary expression >>= postfixContinuation
 
-expressionWithCast :: Parser Expression
-expressionWithCast = typeCast <|> unaryExpression
+prefixExpression :: Parser Expression
+prefixExpression = do
+    operator <- unaryOperatorAt PrefixPosition
+    operand <- case operator of
+        PreIncrement -> unaryExpression
+        PreDecrement -> unaryExpression
+        _ -> expressionWithCast
+    return (OperatorExpression (UnaryApplication operator operand))
+
+sizeofExpression :: Parser Expression
+sizeofExpression = do
+    _ <- keyword KwSizeof
+    let parenthesized = do
+            operand <- between (symbol "(") (symbol ")") (Left <$> typeName <|> Right <$> expression)
+            case operand of
+                Left target -> return (SizeofTypeApplication target)
+                Right base -> SizeofExpressionApplication <$> postfixContinuation base
+    OperatorExpression
+        <$> (parenthesized <|> SizeofExpressionApplication <$> unaryExpression)
+
+alignofExpression :: Parser Expression
+alignofExpression = do
+    _ <- keyword KwAlignof
+    OperatorExpression . AlignofApplication <$> between (symbol "(") (symbol ")") typeName
+
+castOrParenthesizedExpression :: Parser Expression
+castOrParenthesizedExpression = do
+    operand <- between (symbol "(") (symbol ")") (Left <$> typeName <|> Right <$> expression)
+    case operand of
+        Left target -> OperatorExpression . CastApplication target <$> expressionWithCast
+        Right base -> postfixContinuation base
 
 data OperatorLevel
     = CommaLevel
@@ -163,22 +170,13 @@ operatorRow level = [Expr.InfixL (binaryOperator level)]
 operatorTable :: [[Expr.Operator Parser Expression]]
 operatorTable = map operatorRow (reverse [LogicalOrLevel .. MultiplicativeLevel])
 
-infixExpression :: Parser Expression
-infixExpression = Expr.makeExprParser expressionWithCast operatorTable
-
 conditionalSuffix :: Parser (Expression -> Expression)
 conditionalSuffix = do
     _ <- punctuatorSymbol "?"
-    trueCase <- fullExpression
+    trueCase <- expression
     _ <- punctuatorSymbol ":"
     falseCase <- expressionWithConditional
     return (\condition -> OperatorExpression (ConditionalApplication condition trueCase falseCase))
-
-expressionWithConditional :: Parser Expression
-expressionWithConditional = do
-    condition <- infixExpression
-    suffix <- optional conditionalSuffix
-    return (maybe condition ($ condition) suffix)
 
 assignmentOperators :: Map Text AssignmentOperator
 assignmentOperators = Map.fromList [(assignmentOperatorText operator, operator) | operator <- [minBound .. maxBound]]
@@ -187,17 +185,3 @@ assignmentOperator :: Parser (Expression -> Expression -> Expression)
 assignmentOperator = do
     operator <- operatorFrom assignmentOperators
     return (\left right -> OperatorExpression (AssignmentApplication operator left right))
-
-expressionWithAssignment :: Parser Expression
-expressionWithAssignment = do
-    left <- expressionWithConditional
-    operator <- optional assignmentOperator
-    case operator of
-        Nothing -> return left
-        Just apply -> apply left <$> expressionWithAssignment
-
-fullExpression :: Parser Expression
-fullExpression = do
-    first <- expressionWithAssignment
-    rest <- many (binaryOperator CommaLevel *> expressionWithAssignment)
-    return (foldl' (\left right -> OperatorExpression (BinaryApplication Comma left right)) first rest)

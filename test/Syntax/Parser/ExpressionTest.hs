@@ -34,9 +34,17 @@ import Cverity.Syntax.AST.Expression.Operator
     , unaryOperatorText
     )
 import Cverity.Syntax.AST.TypeName
-    ( PointerLayer (PointerLayer)
+    ( ArrayBound (ExpressionBound)
+    , ArrayShape (ArrayShape)
+    , FunctionParameters (FixedParameters)
+    , FunctionShape (FunctionShape)
+    , Parameter (Parameter)
+    , ParameterShape (UnnamedParameter)
+    , PointerLayer (PointerLayer)
+    , PointerShape (PointerShape)
     , TypeName (TypeName)
     , TypeQualifier (ConstQualifier, VolatileQualifier)
+    , TypeShape (Array, Function, Pointer, TypeNameSlot)
     , TypeSpecifier (..)
     )
 import Cverity.Syntax.Parser (parse)
@@ -191,18 +199,27 @@ sizeofExpressions = withTests 1 $ property $ do
         (sizeof (unary PostIncrement (name "x")))
     checkExpression "sizeofValue" (name "sizeofValue")
     checkExpression "sizeof(p)" (sizeof (name "p"))
+    checkExpression "sizeof *p" (sizeof (unary Dereference (name "p")))
+    checkExpression "sizeof(x)++" (sizeof (unary PostIncrement (name "x")))
     rejectExpression "sizeof()"
 
 typeOperators :: Property
 typeOperators = withTests 1 $ property $ do
     let name = IdentifierExpression . Identifier
-    let int = TypeName [] (IntSpecifier :| []) []
+    let int = TypeName [] (IntSpecifier :| []) Nothing
+    let hole = TypeNameSlot ()
+    let pointer layers base = Pointer (PointerShape layers base)
+    let indirection = pointer (PointerLayer [] :| []) hole
+    let array base bound = Array (ArrayShape base [] (ExpressionBound bound))
+    let intWith shape = TypeName [] (IntSpecifier :| []) (Just shape)
+    let sizeofType = OperatorExpression . SizeofTypeApplication
     let cast target operand = OperatorExpression (CastApplication target operand)
     checkExpression "(int)*p" (cast int (unary Dereference (name "p")))
     checkExpression "(x)*p" (binary Multiply (name "x") (name "p"))
+    checkExpression "(x)++" (unary PostIncrement (name "x"))
     checkExpression
         "(int)(long)x * y"
-        (binary Multiply (cast int (cast (TypeName [] (LongSpecifier :| []) []) (name "x"))) (name "y"))
+        (binary Multiply (cast int (cast (TypeName [] (LongSpecifier :| []) Nothing) (name "x"))) (name "y"))
     checkExpression "-(int)x" (unary Negate (cast int (name "x")))
     checkExpression
         "sizeof(long const unsigned int * volatile * const)"
@@ -211,14 +228,20 @@ typeOperators = withTests 1 $ property $ do
                 TypeName
                     [ConstQualifier]
                     (LongSpecifier :| [UnsignedSpecifier, IntSpecifier])
-                    [PointerLayer [VolatileQualifier], PointerLayer [ConstQualifier]]
+                    (Just (pointer (PointerLayer [VolatileQualifier] :| [PointerLayer [ConstQualifier]]) hole))
         )
     checkExpression "sizeof(long long)" $
-        OperatorExpression (SizeofTypeApplication (TypeName [] (LongSpecifier :| [LongSpecifier]) []))
+        OperatorExpression (SizeofTypeApplication (TypeName [] (LongSpecifier :| [LongSpecifier]) Nothing))
     checkExpression "_Alignof(int *)" $
-        OperatorExpression (AlignofApplication (TypeName [] (IntSpecifier :| []) [PointerLayer []]))
+        OperatorExpression (AlignofApplication (TypeName [] (IntSpecifier :| []) (Just indirection)))
     checkExpression "alignof(unsigned long)" $
-        OperatorExpression (AlignofApplication (TypeName [] (UnsignedSpecifier :| [LongSpecifier]) []))
+        OperatorExpression (AlignofApplication (TypeName [] (UnsignedSpecifier :| [LongSpecifier]) Nothing))
+    checkExpression "sizeof(int [3])" (sizeofType (intWith (array hole (decimal 3))))
+    checkExpression "sizeof(int (*)[3])" (sizeofType (intWith (array indirection (decimal 3))))
+    checkExpression "sizeof(int[sizeof(int)])" (sizeofType (intWith (array hole (sizeofType int))))
+    let parameters = FixedParameters [Parameter [] (IntSpecifier :| []) (UnnamedParameter Nothing)]
+    let functionPointer = Function (FunctionShape indirection parameters)
+    checkExpression "(int (*)(int))fp" (cast (intWith functionPointer) (name "fp"))
     traverse_ rejectExpression ["alignof(x)", "++(int)x", "(int)", "sizeof(const)"]
 
 invalidTypeSpecifiers :: Property

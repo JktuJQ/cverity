@@ -1,60 +1,23 @@
-{-# LANGUAGE OverloadedStrings #-}
-
 module Cverity.Syntax.Parser.TypeName where
 
-import Control.Applicative (many, (<|>))
-import Data.Either (partitionEithers)
-import Data.List.NonEmpty (NonEmpty ((:|)))
+import Control.Applicative (optional)
+import Data.List.NonEmpty (NonEmpty)
 
-import Text.Megaparsec (choice, try)
-
-import Cverity.Syntax.AST.TypeName
-    ( PointerLayer (PointerLayer)
-    , TypeName (TypeName)
-    , TypeQualifier
-    , TypeSpecifier
-    , typeQualifierKeyword
-    , typeSpecifierKeyword
-    , validTypeSpecifiers
-    )
+import Cverity.Syntax.AST.Expression (Expression)
+import Cverity.Syntax.AST.TypeName (TypeName (TypeName))
+import Cverity.Syntax.AST.TypeName.Qualifiers (TypeQualifier)
+import Cverity.Syntax.AST.TypeName.Specifiers (TypeSpecifier)
 import Cverity.Syntax.Common (Parser)
-import Cverity.Syntax.Lexer (keyword, symbol)
+import Cverity.Syntax.Parser.TypeName.SpecifierQualifierList (specifierQualifierList)
+import Cverity.Syntax.Parser.TypeName.TypeShapes (abstractTypeShape)
 
-typeSpecifier :: Parser TypeSpecifier
-typeSpecifier = choice [specifier <$ keyword (typeSpecifierKeyword specifier) | specifier <- [minBound .. maxBound]]
+typeNameWith :: Parser shape -> Parser ([TypeQualifier], NonEmpty TypeSpecifier, shape)
+typeNameWith shape = do
+    (qualifiers, specifiers) <- specifierQualifierList
+    parsedShape <- shape
+    return (qualifiers, specifiers, parsedShape)
 
-typeQualifier :: Parser TypeQualifier
-typeQualifier = choice [qualifier <$ keyword (typeQualifierKeyword qualifier) | qualifier <- [minBound .. maxBound]]
-
-typeWord :: Parser (Either TypeQualifier TypeSpecifier)
-typeWord = Left <$> typeQualifier <|> Right <$> typeSpecifier
-
-pointerLayer :: Parser PointerLayer
-pointerLayer = PointerLayer <$> (symbol "*" *> many typeQualifier)
-
-typeSpecifiersStartingWith
-    :: Parser (Either TypeQualifier TypeSpecifier) -> Parser ([TypeQualifier], NonEmpty TypeSpecifier)
-typeSpecifiersStartingWith start = do
-    firstWord <- start
-    rest <- many typeWord
-    let (qualifiers, specifiers) = partitionEithers (firstWord : rest)
-    case specifiers of
-        [] -> fail "expected a type specifier"
-        first : remaining
-            | validTypeSpecifiers specifiers ->
-                return (qualifiers, first :| remaining)
-            | otherwise -> fail "invalid combination of type specifiers"
-
-typeSpecifiers :: Parser ([TypeQualifier], NonEmpty TypeSpecifier)
-typeSpecifiers = typeSpecifiersStartingWith typeWord
-
-typeNameStartingWith :: Parser (Either TypeQualifier TypeSpecifier) -> Parser TypeName
-typeNameStartingWith start = do
-    (qualifiers, specifiers) <- typeSpecifiersStartingWith start
-    TypeName qualifiers specifiers <$> many pointerLayer
-
-typeName :: Parser TypeName
-typeName = typeNameStartingWith typeWord
-
-parenthesizedTypeName :: Parser TypeName
-parenthesizedTypeName = typeNameStartingWith (try (symbol "(" *> typeWord)) <* symbol ")"
+typeName :: Parser (TypeName Expression)
+typeName = do
+    (qualifiers, specifiers, shape) <- typeNameWith (optional abstractTypeShape)
+    return (TypeName qualifiers specifiers shape)

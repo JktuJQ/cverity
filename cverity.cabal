@@ -37,7 +37,6 @@ library cverity-core
     hs-source-dirs:   src
     exposed-modules:  Cverity.Syntax.AST
                     , Cverity.Syntax.AST.Declaration
-                    , Cverity.Syntax.AST.Declaration.Declarator
                     , Cverity.Syntax.AST.Expression
                     , Cverity.Syntax.AST.Expression.Identifier
                     , Cverity.Syntax.AST.Expression.Literal
@@ -66,11 +65,11 @@ library cverity-core
                     , Cverity.Syntax.Parser.Declaration
                     , Cverity.Syntax.Parser.Declaration.Declarators
                     , Cverity.Syntax.Parser.Expression
-                    , Cverity.Syntax.Parser.Expression.Identifier
-                    , Cverity.Syntax.Parser.Expression.Literal
                     , Cverity.Syntax.Parser.Expression.Operator
                     , Cverity.Syntax.Parser.Expression.Primary
                     , Cverity.Syntax.Parser.TypeName
+                    , Cverity.Syntax.Parser.TypeName.SpecifierQualifierList
+                    , Cverity.Syntax.Parser.TypeName.TypeShapes
 
     build-depends:    base >= 4.20 && < 4.22
                     , containers >= 0.7 && < 0.9
