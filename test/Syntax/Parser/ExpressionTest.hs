@@ -9,10 +9,11 @@ import Data.List.NonEmpty (NonEmpty ((:|)))
 import Data.Text (Text)
 import Data.Text qualified as Text
 
+import Text.Megaparsec (errorBundlePretty)
+
 import Hedgehog (Property, PropertyT, annotate, failure, property, withTests, (===))
 import Test.Tasty (TestTree, testGroup)
 import Test.Tasty.Hedgehog (testPropertyNamed)
-import Text.Megaparsec (errorBundlePretty)
 
 import Cverity.Syntax.AST.Expression (Expression (..))
 import Cverity.Syntax.AST.Expression.Identifier (Identifier (Identifier))
@@ -33,19 +34,21 @@ import Cverity.Syntax.AST.Expression.Operator
     , binaryOperatorText
     , unaryOperatorText
     )
-import Cverity.Syntax.AST.TypeName
+import Cverity.Syntax.AST.TypeName (TypeName (TypeName))
+import Cverity.Syntax.AST.TypeName.Qualifiers
+    ( PointerLayer (PointerLayer)
+    , TypeQualifier (ConstQualifier, VolatileQualifier)
+    )
+import Cverity.Syntax.AST.TypeName.Specifiers (TypeSpecifier (..))
+import Cverity.Syntax.AST.TypeName.TypeShapes
     ( ArrayBound (ExpressionBound)
     , ArrayShape (ArrayShape)
     , FunctionParameters (FixedParameters)
     , FunctionShape (FunctionShape)
     , Parameter (Parameter)
     , ParameterShape (UnnamedParameter)
-    , PointerLayer (PointerLayer)
     , PointerShape (PointerShape)
-    , TypeName (TypeName)
-    , TypeQualifier (ConstQualifier, VolatileQualifier)
     , TypeShape (Array, Function, Pointer, TypeNameSlot)
-    , TypeSpecifier (..)
     )
 import Cverity.Syntax.Parser (parse)
 import Cverity.Syntax.Parser.Expression (expression)
@@ -201,7 +204,12 @@ sizeofExpressions = withTests 1 $ property $ do
     checkExpression "sizeof(p)" (sizeof (name "p"))
     checkExpression "sizeof *p" (sizeof (unary Dereference (name "p")))
     checkExpression "sizeof(x)++" (sizeof (unary PostIncrement (name "x")))
+    checkExpression "(sizeof(x))++" (unary PostIncrement (sizeof (name "x")))
+    checkExpression "sizeof(f)(x)" (sizeof (OperatorExpression (CallApplication (name "f") [name "x"])))
+    checkExpression "sizeof((int)x)" (sizeof (OperatorExpression (CastApplication int (name "x"))))
     rejectExpression "sizeof()"
+  where
+    int = TypeName [] (IntSpecifier :| []) Nothing
 
 typeOperators :: Property
 typeOperators = withTests 1 $ property $ do
@@ -217,6 +225,8 @@ typeOperators = withTests 1 $ property $ do
     checkExpression "(int)*p" (cast int (unary Dereference (name "p")))
     checkExpression "(x)*p" (binary Multiply (name "x") (name "p"))
     checkExpression "(x)++" (unary PostIncrement (name "x"))
+    checkExpression "(int)x++" (cast int (unary PostIncrement (name "x")))
+    checkExpression "((int)x)++" (unary PostIncrement (cast int (name "x")))
     checkExpression
         "(int)(long)x * y"
         (binary Multiply (cast int (cast (TypeName [] (LongSpecifier :| []) Nothing) (name "x"))) (name "y"))
@@ -251,7 +261,7 @@ invalidTypeSpecifiers = withTests 1 $ property $ do
             case parse expression "<expression>" source of
                 Left err -> Text.isInfixOf "invalid combination of type specifiers" (Text.pack (errorBundlePretty err)) === True
                 Right result -> annotate (show result) >> failure
-    traverse_ check ["sizeof(int int)", "alignof(unsigned float)", "(long long long)x"]
+    traverse_ check ["sizeof(int int)", "sizeof((int int)x)", "alignof(unsigned float)", "(long long long)x"]
 
 tests :: TestTree
 tests =

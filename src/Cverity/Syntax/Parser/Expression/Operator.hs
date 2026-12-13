@@ -25,7 +25,7 @@ import Cverity.Syntax.AST.Expression.Operator
     )
 import Cverity.Syntax.Common (Parser)
 import Cverity.Syntax.Keyword (Keyword (KwAlignof, KwSizeof))
-import Cverity.Syntax.Lexer (keyword, lexeme, symbol)
+import Cverity.Syntax.Lexer (keyword, lexeme)
 import Cverity.Syntax.Lexer.Identifier (identifier)
 import Cverity.Syntax.Lexer.Punctuator (punctuator, punctuatorSymbol)
 import {-# SOURCE #-} Cverity.Syntax.Parser.Expression
@@ -64,7 +64,8 @@ subscriptSuffix = do
 
 callSuffix :: Parser (Expression -> Expression)
 callSuffix = do
-    arguments <- between (symbol "(") (symbol ")") (expressionWithAssignment `sepBy` symbol ",")
+    arguments <-
+        between (punctuatorSymbol "(") (punctuatorSymbol ")") (expressionWithAssignment `sepBy` punctuatorSymbol ",")
     return (\callee -> OperatorExpression (CallApplication callee arguments))
 
 memberSuffix :: Parser (Expression -> Expression)
@@ -102,7 +103,7 @@ sizeofExpression :: Parser Expression
 sizeofExpression = do
     _ <- keyword KwSizeof
     let parenthesized = do
-            operand <- between (symbol "(") (symbol ")") (Left <$> typeName <|> Right <$> expression)
+            operand <- between (punctuatorSymbol "(") (punctuatorSymbol ")") (Left <$> typeName <|> Right <$> expression)
             case operand of
                 Left target -> return (SizeofTypeApplication target)
                 Right base -> SizeofExpressionApplication <$> postfixContinuation base
@@ -112,11 +113,11 @@ sizeofExpression = do
 alignofExpression :: Parser Expression
 alignofExpression = do
     _ <- keyword KwAlignof
-    OperatorExpression . AlignofApplication <$> between (symbol "(") (symbol ")") typeName
+    OperatorExpression . AlignofApplication <$> between (punctuatorSymbol "(") (punctuatorSymbol ")") typeName
 
 castOrParenthesizedExpression :: Parser Expression
 castOrParenthesizedExpression = do
-    operand <- between (symbol "(") (symbol ")") (Left <$> typeName <|> Right <$> expression)
+    operand <- between (punctuatorSymbol "(") (punctuatorSymbol ")") (Left <$> typeName <|> Right <$> expression)
     case operand of
         Left target -> OperatorExpression . CastApplication target <$> expressionWithCast
         Right base -> postfixContinuation base

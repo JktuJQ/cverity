@@ -1,8 +1,10 @@
 module Cverity.Syntax.Parser.Expression where
 
-import Control.Applicative (many, optional, (<|>))
+import Control.Applicative (optional, (<|>))
+import Data.List.NonEmpty (NonEmpty ((:|)))
 
 import Control.Monad.Combinators.Expr (makeExprParser)
+import Control.Monad.Combinators.NonEmpty (sepBy1)
 
 import Cverity.Syntax.AST.Expression (Expression (OperatorExpression))
 import Cverity.Syntax.AST.Expression.Operator (BinaryOperator (Comma), Operator (BinaryApplication))
@@ -38,6 +40,5 @@ expressionWithAssignment = do
 
 expression :: Parser Expression
 expression = do
-    first <- expressionWithAssignment
-    rest <- many (Operator.binaryOperator Operator.CommaLevel *> expressionWithAssignment)
+    first :| rest <- expressionWithAssignment `sepBy1` Operator.binaryOperator Operator.CommaLevel
     return (foldl' (\left right -> OperatorExpression (BinaryApplication Comma left right)) first rest)

@@ -92,3 +92,6 @@ punctuatorSymbol :: Text -> Parser ()
 punctuatorSymbol expected = lexeme $ try $ do
     actual <- punctuator
     guard (actual == expected)
+
+terminated :: Parser a -> Parser a
+terminated = (<* punctuatorSymbol ";")

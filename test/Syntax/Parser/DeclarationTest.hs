@@ -8,12 +8,14 @@ import Data.Foldable (traverse_)
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import Data.Text (Text)
 
+import Text.Megaparsec (errorBundlePretty)
+
 import Hedgehog (Property, PropertyT, annotate, failure, property, withTests, (===))
 import Test.Tasty (TestTree, testGroup)
 import Test.Tasty.Hedgehog (testPropertyNamed)
-import Text.Megaparsec (errorBundlePretty)
 
 import Cverity.Syntax.AST.Declaration (Declaration (Declaration))
+import Cverity.Syntax.AST.Declaration.Initializer (Designator (..), Initializer (..))
 import Cverity.Syntax.AST.Expression (Expression (IdentifierExpression, Literal, OperatorExpression))
 import Cverity.Syntax.AST.Expression.Identifier (Identifier (Identifier))
 import Cverity.Syntax.AST.Expression.Literal
@@ -24,11 +26,14 @@ import Cverity.Syntax.AST.Expression.Literal
     , Literal (IntegerLiteral, NullptrLiteral)
     )
 import Cverity.Syntax.AST.Expression.Operator
-    ( BinaryOperator (Comma)
-    , Operator (BinaryApplication, UnaryApplication)
+    ( AssignmentOperator (Assign)
+    , BinaryOperator (Add, Comma)
+    , Operator (AssignmentApplication, BinaryApplication, UnaryApplication)
     , UnaryOperator (Dereference)
     )
-import Cverity.Syntax.AST.TypeName
+import Cverity.Syntax.AST.TypeName.Qualifiers
+import Cverity.Syntax.AST.TypeName.Specifiers
+import Cverity.Syntax.AST.TypeName.TypeShapes
 import Cverity.Syntax.Common (Parser)
 import Cverity.Syntax.Parser (parse)
 import Cverity.Syntax.Parser.Declaration (declaration)
@@ -135,12 +140,44 @@ declarationInitializers = withTests 1 $ property $ do
     let values = OperatorExpression (BinaryApplication Comma (decimal 2) (decimal 3))
     let declarators =
             (pointer, Nothing)
-                :| [ (name "q", Just (decimal 1))
-                   , (name "r", Just values)
+                :| [ (name "q", Just (ExpressionInitializer (decimal 1)))
+                   , (name "r", Just (ExpressionInitializer values))
                    ]
     checkParse declaration "const int *p, q = 1, r = (2, 3);" $
         Declaration [ConstQualifier] (IntSpecifier :| []) declarators
     traverse_ (rejectParse declaration) ["int x", "int x,;", "int x =;", "int int x;"]
+
+bracedInitializers :: Property
+bracedInitializers = withTests 1 $ property $ do
+    let name = TypeNameSlot . Identifier
+    let array = Array (ArrayShape (name "a") [] OmittedBound)
+    let value = ExpressionInitializer . decimal
+    let declarationWith entry = Declaration [] (IntSpecifier :| []) ((array, Just entry) :| [])
+    let sizedArray = Array (ArrayShape (name "a") [] (ExpressionBound (decimal 4)))
+    checkParse declaration "int a[4] = {};" $
+        Declaration [] (IntSpecifier :| []) ((sizedArray, Just (BracedInitializer [])) :| [])
+    checkParse declaration "int a[] = {1, 2};" $
+        declarationWith (BracedInitializer [([], value 1), ([], value 2)])
+    checkParse declaration "int a<: :> = <% {1,}, [2].field = 7, %>;" $
+        declarationWith $
+            BracedInitializer
+                [ ([], BracedInitializer [([], value 1)])
+                , ([ArrayDesignator (decimal 2), MemberDesignator (Identifier "field")], value 7)
+                ]
+    traverse_ (rejectParse declaration) ["int a[] = {,};", "int a[] = {1,,};", "int a[] = {{1};"]
+
+designatedInitializers :: Property
+designatedInitializers = withTests 1 $ property $ do
+    let array = Array (ArrayShape (TypeNameSlot (Identifier "a")) [] OmittedBound)
+    let name = IdentifierExpression . Identifier
+    let index = OperatorExpression (BinaryApplication Add (decimal 1) (decimal 2))
+    let value = OperatorExpression (AssignmentApplication Assign (name "x") (decimal 7))
+    let entry = ([ArrayDesignator index], ExpressionInitializer value)
+    checkParse declaration "int a[] = {[1 + 2] = x = 7};" $
+        Declaration [] (IntSpecifier :| []) ((array, Just (BracedInitializer [entry])) :| [])
+    traverse_
+        (rejectParse declaration)
+        ["int a[] = {[2] 7};", "int a[] = {[i = 2] = 7};", "int a[] = {[1, 2] = 7};", "int a[] = {[2] = };"]
 
 functionDeclarations :: Property
 functionDeclarations = withTests 1 $ property $ do
@@ -154,7 +191,7 @@ functionDeclarations = withTests 1 $ property $ do
     checkParse declaration "int *f(int n);" $
         intDeclaration (pointer (function (name "f")), Nothing)
     checkParse declaration "int (*fp)(int n) = nullptr;" $
-        intDeclaration (function (pointer (name "fp")), Just (Literal NullptrLiteral))
+        intDeclaration (function (pointer (name "fp")), Just (ExpressionInitializer (Literal NullptrLiteral)))
     traverse_ (rejectParse declaration) ["int f(int n)", "int f(int n,);", "int f(int n); int g();"]
 
 multipleDeclarators :: Property
@@ -165,9 +202,9 @@ multipleDeclarators = withTests 1 $ property $ do
     let function = Function (FunctionShape (name "f") (FixedParameters []))
     let declarators =
             (array, Nothing)
-                :| [ (pointer, Just (Literal NullptrLiteral))
+                :| [ (pointer, Just (ExpressionInitializer (Literal NullptrLiteral)))
                    , (function, Nothing)
-                   , (name "x", Just (decimal 7))
+                   , (name "x", Just (ExpressionInitializer (decimal 7)))
                    ]
     checkParse declaration "const int a[3], *volatile p = nullptr, f(), x = 7;" $
         Declaration [ConstQualifier] (IntSpecifier :| []) declarators
@@ -191,6 +228,8 @@ tests =
             , testPropertyNamed "Rejects malformed declarators" "malformedDeclarators" malformedDeclarators
             ]
         , testPropertyNamed "Parses declaration initializers" "declarationInitializers" declarationInitializers
+        , testPropertyNamed "Parses braced initializers" "bracedInitializers" bracedInitializers
+        , testPropertyNamed "Parses designated initializers" "designatedInitializers" designatedInitializers
         , testPropertyNamed "Parses function declarations" "functionDeclarations" functionDeclarations
         , testPropertyNamed "Parses multiple declarators" "multipleDeclarators" multipleDeclarators
         ]

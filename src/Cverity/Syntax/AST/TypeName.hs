@@ -1,12 +1,10 @@
 module Cverity.Syntax.AST.TypeName where
 
-import Data.List (sort)
 import Data.List.NonEmpty (NonEmpty)
-import Data.Set (Set)
-import Data.Set qualified as Set
 
-import Cverity.Syntax.AST.Expression.Identifier (Identifier)
-import Cverity.Syntax.Keyword (Keyword (..))
+import Cverity.Syntax.AST.TypeName.Qualifiers (TypeQualifier)
+import Cverity.Syntax.AST.TypeName.Specifiers (TypeSpecifier)
+import Cverity.Syntax.AST.TypeName.TypeShapes (TypeShape)
 
 data TypeName expression
     = TypeName [TypeQualifier] (NonEmpty TypeSpecifier) (Maybe (TypeShape expression ()))

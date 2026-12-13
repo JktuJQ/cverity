@@ -37,12 +37,16 @@ library cverity-core
     hs-source-dirs:   src
     exposed-modules:  Cverity.Syntax.AST
                     , Cverity.Syntax.AST.Declaration
+                    , Cverity.Syntax.AST.Declaration.Initializer
                     , Cverity.Syntax.AST.Expression
                     , Cverity.Syntax.AST.Expression.Identifier
                     , Cverity.Syntax.AST.Expression.Literal
                     , Cverity.Syntax.AST.Expression.MemberAccess
                     , Cverity.Syntax.AST.Expression.Operator
                     , Cverity.Syntax.AST.TypeName
+                    , Cverity.Syntax.AST.TypeName.Qualifiers
+                    , Cverity.Syntax.AST.TypeName.Specifiers
+                    , Cverity.Syntax.AST.TypeName.TypeShapes
 
                     , Cverity.Syntax.Common
                     , Cverity.Syntax.Keyword
@@ -64,6 +68,7 @@ library cverity-core
                     , Cverity.Syntax.Parser
                     , Cverity.Syntax.Parser.Declaration
                     , Cverity.Syntax.Parser.Declaration.Declarators
+                    , Cverity.Syntax.Parser.Declaration.Initializer
                     , Cverity.Syntax.Parser.Expression
                     , Cverity.Syntax.Parser.Expression.Operator
                     , Cverity.Syntax.Parser.Expression.Primary
@@ -96,6 +101,7 @@ test-suite cverity-test
     other-modules:    Syntax.Lexer.LiteralTest
                     , Syntax.Parser.DeclarationTest
                     , Syntax.Parser.ExpressionTest
+                    , Syntax.Parser.TypeNameTest
     type:             exitcode-stdio-1.0
 
     build-depends:    cverity-core
