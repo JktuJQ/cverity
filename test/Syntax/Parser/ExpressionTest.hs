@@ -41,7 +41,8 @@ import Cverity.Syntax.AST.TypeName
     , TypeQualifier (ConstQualifier, VolatileQualifier)
     , TypeSpecifier (..)
     )
-import Cverity.Syntax.Parser (parseExpression)
+import Cverity.Syntax.Parser (parse)
+import Cverity.Syntax.Parser.Expression (expression)
 
 unary :: UnaryOperator -> Expression -> Expression
 unary operator operand = OperatorExpression (UnaryApplication operator operand)
@@ -58,7 +59,7 @@ decimal value = Literal (IntegerLiteral (IntegerConstant Decimal value (IntegerS
 checkExpression :: Text -> Expression -> PropertyT IO ()
 checkExpression source expected = do
     annotate (show source)
-    case parseExpression "<expression>" source of
+    case parse expression "<expression>" source of
         Left err -> annotate (errorBundlePretty err) >> failure
         Right result -> result === expected
 
@@ -104,7 +105,7 @@ precedenceAndAssociativity = withTests 1 $ property $ do
 rejectExpression :: Text -> PropertyT IO ()
 rejectExpression source = do
     annotate (show source)
-    case parseExpression "<expression>" source of
+    case parse expression "<expression>" source of
         Left _ -> return ()
         Right result -> annotate (show result) >> failure
 
@@ -226,7 +227,7 @@ invalidTypeSpecifiers :: Property
 invalidTypeSpecifiers = withTests 1 $ property $ do
     let check source = do
             annotate (show source)
-            case parseExpression "<expression>" source of
+            case parse expression "<expression>" source of
                 Left err -> Text.isInfixOf "invalid combination of type specifiers" (Text.pack (errorBundlePretty err)) === True
                 Right result -> annotate (show result) >> failure
     traverse_ check ["sizeof(int int)", "alignof(unsigned float)", "(long long long)x"]

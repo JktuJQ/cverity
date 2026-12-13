@@ -32,8 +32,9 @@ typeWord = Left <$> typeQualifier <|> Right <$> typeSpecifier
 pointerLayer :: Parser PointerLayer
 pointerLayer = PointerLayer <$> (symbol "*" *> many typeQualifier)
 
-typeNameStartingWith :: Parser (Either TypeQualifier TypeSpecifier) -> Parser TypeName
-typeNameStartingWith start = do
+typeSpecifiersStartingWith
+    :: Parser (Either TypeQualifier TypeSpecifier) -> Parser ([TypeQualifier], NonEmpty TypeSpecifier)
+typeSpecifiersStartingWith start = do
     firstWord <- start
     rest <- many typeWord
     let (qualifiers, specifiers) = partitionEithers (firstWord : rest)
@@ -41,8 +42,13 @@ typeNameStartingWith start = do
         [] -> fail "expected a type specifier"
         first : remaining
             | validTypeSpecifiers specifiers ->
-                TypeName qualifiers (first :| remaining) <$> many pointerLayer
+                return (qualifiers, first :| remaining)
             | otherwise -> fail "invalid combination of type specifiers"
+
+typeNameStartingWith :: Parser (Either TypeQualifier TypeSpecifier) -> Parser TypeName
+typeNameStartingWith start = do
+    (qualifiers, specifiers) <- typeSpecifiersStartingWith start
+    TypeName qualifiers specifiers <$> many pointerLayer
 
 typeName :: Parser TypeName
 typeName = typeNameStartingWith typeWord

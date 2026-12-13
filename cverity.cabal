@@ -36,6 +36,7 @@ library cverity-core
 
     hs-source-dirs:   src
     exposed-modules:  Cverity.Syntax.AST
+                    , Cverity.Syntax.AST.Declaration
                     , Cverity.Syntax.AST.Expression
                     , Cverity.Syntax.AST.Expression.Literal
                     , Cverity.Syntax.AST.Expression.MemberAccess
@@ -60,6 +61,7 @@ library cverity-core
                     , Cverity.Syntax.Lexer.Literal.Number.Integer
 
                     , Cverity.Syntax.Parser
+                    , Cverity.Syntax.Parser.Declaration
                     , Cverity.Syntax.Parser.Expression
                     , Cverity.Syntax.Parser.Expression.Identifier
                     , Cverity.Syntax.Parser.Expression.Literal

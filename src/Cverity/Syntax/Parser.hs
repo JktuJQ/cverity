@@ -4,10 +4,9 @@ import Data.Text (Text)
 
 import Text.Megaparsec (ParseErrorBundle, eof, runParser)
 
-import Cverity.Syntax.AST.Expression (Expression)
+import Cverity.Syntax.Common (Parser)
 import Cverity.Syntax.Error (Error)
 import Cverity.Syntax.Lexer (sc)
-import Cverity.Syntax.Parser.Expression (expression)
 
-parseExpression :: FilePath -> Text -> Either (ParseErrorBundle Text Error) Expression
-parseExpression = runParser (sc *> expression <* eof)
+parse :: Parser a -> FilePath -> Text -> Either (ParseErrorBundle Text Error) a
+parse parser = runParser (sc *> parser <* eof)

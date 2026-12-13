@@ -21,6 +21,9 @@ lexeme = L.lexeme sc
 symbol :: Text -> Parser Text
 symbol = L.symbol sc
 
+terminated :: Parser a -> Parser a
+terminated = (<* symbol ";")
+
 keyword :: Keyword -> Parser Text
 keyword word = lexeme $ try $ do
     matched <- choice (map string (keywordText word : keywordAlternatives word))
