@@ -4,6 +4,10 @@ module Cverity.Syntax.AST.Expression.Operator where
 
 import Data.Text (Text)
 
+import Cverity.Syntax.AST.Expression.Identifier (Identifier)
+import Cverity.Syntax.AST.Expression.MemberAccess (MemberAccess)
+import Cverity.Syntax.AST.TypeName (TypeName)
+
 data UnaryOperator
     = PreIncrement
     | PreDecrement
@@ -115,3 +119,17 @@ assignmentOperatorText ShiftRightAssign = ">>="
 assignmentOperatorText BitwiseAndAssign = "&="
 assignmentOperatorText BitwiseXorAssign = "^="
 assignmentOperatorText BitwiseOrAssign = "|="
+
+data Operator expression
+    = UnaryApplication UnaryOperator expression
+    | BinaryApplication BinaryOperator expression expression
+    | AssignmentApplication AssignmentOperator expression expression
+    | SubscriptApplication expression expression
+    | CallApplication expression [expression]
+    | MemberApplication MemberAccess expression Identifier
+    | ConditionalApplication expression expression expression
+    | CastApplication TypeName expression
+    | SizeofExpressionApplication expression
+    | SizeofTypeApplication TypeName
+    | AlignofApplication TypeName
+    deriving (Eq, Show)

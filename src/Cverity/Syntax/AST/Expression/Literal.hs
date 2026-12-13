@@ -28,10 +28,12 @@ data IntegerLength
     | BitPrecise
     deriving (Eq, Show)
 
-data UnsignedSuffix = UnsignedSuffix
+data UnsignedSuffix
+    = UnsignedSuffix
     deriving (Eq, Show)
 
-data IntegerSuffix = IntegerSuffix (Maybe UnsignedSuffix) IntegerLength
+data IntegerSuffix
+    = IntegerSuffix (Maybe UnsignedSuffix) IntegerLength
     deriving (Eq, Show)
 
 data FloatingBase
@@ -59,10 +61,12 @@ data FloatingSuffix
     | Decimal128Suffix
     deriving (Eq, Show)
 
-data IntegerLiteral = IntegerConstant IntegerBase Integer IntegerSuffix
+data IntegerLiteral
+    = IntegerConstant IntegerBase Integer IntegerSuffix
     deriving (Eq, Show)
 
-data FloatingLiteral = FloatingConstant FloatingBase Integer Integer FloatingSuffix
+data FloatingLiteral
+    = FloatingConstant FloatingBase Integer Integer FloatingSuffix
     deriving (Eq, Show)
 
 data QuotedCharacter
@@ -79,8 +83,19 @@ data EncodingPrefix
     | Wide
     deriving (Eq, Ord, Show)
 
-data CharacterLiteral = CharacterConstant (Maybe EncodingPrefix) [QuotedCharacter]
+data CharacterLiteral
+    = CharacterConstant (Maybe EncodingPrefix) [QuotedCharacter]
     deriving (Eq, Show)
 
-data StringLiteral = StringConstant (Maybe EncodingPrefix) [QuotedCharacter]
+data StringLiteral
+    = StringConstant (Maybe EncodingPrefix) [QuotedCharacter]
+    deriving (Eq, Show)
+
+data Literal
+    = IntegerLiteral IntegerLiteral
+    | FloatingLiteral FloatingLiteral
+    | CharacterLiteral CharacterLiteral
+    | StringLiteral StringLiteral
+    | BooleanLiteral Bool
+    | NullptrLiteral
     deriving (Eq, Show)

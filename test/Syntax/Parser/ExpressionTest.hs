@@ -14,22 +14,20 @@ import Test.Tasty (TestTree, testGroup)
 import Test.Tasty.Hedgehog (testPropertyNamed)
 import Text.Megaparsec (errorBundlePretty)
 
-import Cverity.Syntax.AST.Expression
-    ( Expression (..)
-    , Identifier (Identifier)
-    , Literal (BooleanLiteral, IntegerLiteral)
-    , Operator (..)
-    )
+import Cverity.Syntax.AST.Expression (Expression (..))
+import Cverity.Syntax.AST.Expression.Identifier (Identifier (Identifier))
 import Cverity.Syntax.AST.Expression.Literal
     ( IntegerBase (Decimal)
     , IntegerLength (DefaultLength)
     , IntegerLiteral (IntegerConstant)
     , IntegerSuffix (IntegerSuffix)
+    , Literal (BooleanLiteral, IntegerLiteral)
     )
 import Cverity.Syntax.AST.Expression.MemberAccess (MemberAccess (DirectMember, PointerMember))
 import Cverity.Syntax.AST.Expression.Operator
     ( AssignmentOperator (..)
     , BinaryOperator (..)
+    , Operator (..)
     , UnaryOperator (..)
     , assignmentOperatorText
     , binaryOperatorText

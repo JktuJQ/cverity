@@ -6,9 +6,9 @@ import Data.Set qualified as Set
 import Text.Megaparsec (satisfy, try)
 import Text.Megaparsec.Char (char)
 
-import Cverity.Syntax.AST.Expression (Literal (StringLiteral))
 import Cverity.Syntax.AST.Expression.Literal
-    ( QuotedCharacter (SourceCharacter)
+    ( Literal (StringLiteral)
+    , QuotedCharacter (SourceCharacter)
     , StringLiteral (StringConstant)
     )
 import Cverity.Syntax.Common (Parser)

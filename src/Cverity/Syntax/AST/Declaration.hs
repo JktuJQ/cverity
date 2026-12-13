@@ -2,14 +2,11 @@ module Cverity.Syntax.AST.Declaration where
 
 import Data.List.NonEmpty (NonEmpty)
 
-import Cverity.Syntax.AST.Expression (Expression, Identifier)
-import Cverity.Syntax.AST.TypeName (PointerLayer, TypeQualifier, TypeSpecifier)
+import Cverity.Syntax.AST.Declaration.Declarator (InitDeclarator)
+import Cverity.Syntax.AST.Expression (Expression)
+import Cverity.Syntax.AST.Expression.Identifier (Identifier)
+import Cverity.Syntax.AST.TypeName (TypeQualifier, TypeSpecifier)
 
-data Declarator = Declarator [PointerLayer] Identifier
-    deriving (Eq, Show)
-
-data InitDeclarator = InitDeclarator Declarator (Maybe Expression)
-    deriving (Eq, Show)
-
-data Declaration = Declaration [TypeQualifier] (NonEmpty TypeSpecifier) (NonEmpty InitDeclarator)
+data Declaration
+    = Declaration [TypeQualifier] (NonEmpty TypeSpecifier) (NonEmpty (InitDeclarator Expression Identifier))
     deriving (Eq, Show)

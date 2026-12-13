@@ -86,7 +86,8 @@ typeQualifierKeyword RestrictQualifier = KwRestrict
 typeQualifierKeyword VolatileQualifier = KwVolatile
 typeQualifierKeyword AtomicQualifier = KwAtomic
 
-newtype PointerLayer = PointerLayer [TypeQualifier]
+newtype PointerLayer
+    = PointerLayer [TypeQualifier]
     deriving (Eq, Show)
 
 data TypeName

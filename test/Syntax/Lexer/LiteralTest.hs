@@ -17,7 +17,6 @@ import Test.Tasty (TestTree, testGroup)
 import Test.Tasty.Hedgehog (testPropertyNamed)
 import Text.Megaparsec (eof, errorBundlePretty, runParser, takeRest, (<|>))
 
-import Cverity.Syntax.AST.Expression (Literal (..))
 import Cverity.Syntax.AST.Expression.Literal
     ( CharacterLiteral (CharacterConstant)
     , EncodingPrefix (..)
@@ -28,6 +27,7 @@ import Cverity.Syntax.AST.Expression.Literal
     , IntegerLength (..)
     , IntegerLiteral (..)
     , IntegerSuffix (..)
+    , Literal (..)
     , QuotedCharacter (..)
     , StringLiteral (StringConstant)
     , UnsignedSuffix (..)

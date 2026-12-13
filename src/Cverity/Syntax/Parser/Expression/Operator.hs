@@ -11,11 +11,12 @@ import Data.Text (Text)
 import Control.Monad.Combinators.Expr qualified as Expr
 import Text.Megaparsec (between, sepBy, try)
 
-import Cverity.Syntax.AST.Expression (Expression (OperatorExpression), Operator (..))
+import Cverity.Syntax.AST.Expression (Expression (OperatorExpression))
 import Cverity.Syntax.AST.Expression.MemberAccess (MemberAccess (DirectMember, PointerMember))
 import Cverity.Syntax.AST.Expression.Operator
     ( AssignmentOperator
     , BinaryOperator (..)
+    , Operator (..)
     , UnaryOperator (PreDecrement, PreIncrement)
     , UnaryPosition (..)
     , assignmentOperatorText

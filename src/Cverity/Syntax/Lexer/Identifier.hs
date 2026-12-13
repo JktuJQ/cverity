@@ -6,7 +6,7 @@ import Data.Text qualified as Text
 
 import Text.Megaparsec (satisfy, takeWhileP)
 
-import Cverity.Syntax.AST.Expression (Identifier (Identifier))
+import Cverity.Syntax.AST.Expression.Identifier (Identifier (Identifier))
 import Cverity.Syntax.Common (Parser)
 import Cverity.Syntax.Keyword (keywordSpellings)
 import Cverity.Syntax.Lexer (lexeme)
