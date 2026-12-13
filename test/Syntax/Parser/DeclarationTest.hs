@@ -15,7 +15,11 @@ import Test.Tasty (TestTree, testGroup)
 import Test.Tasty.Hedgehog (testPropertyNamed)
 
 import Cverity.Syntax.AST.Declaration (Declaration (Declaration))
-import Cverity.Syntax.AST.Declaration.Initializer (Designator (..), Initializer (..))
+import Cverity.Syntax.AST.Declaration.Initializer
+    ( Designator (..)
+    , Initializer (..)
+    , InitializerList (InitializerList)
+    )
 import Cverity.Syntax.AST.Expression (Expression (IdentifierExpression, Literal, OperatorExpression))
 import Cverity.Syntax.AST.Expression.Identifier (Identifier (Identifier))
 import Cverity.Syntax.AST.Expression.Literal
@@ -152,16 +156,17 @@ bracedInitializers = withTests 1 $ property $ do
     let name = TypeNameSlot . Identifier
     let array = Array (ArrayShape (name "a") [] OmittedBound)
     let value = ExpressionInitializer . decimal
+    let braced = BracedInitializer . InitializerList
     let declarationWith entry = Declaration [] (IntSpecifier :| []) ((array, Just entry) :| [])
     let sizedArray = Array (ArrayShape (name "a") [] (ExpressionBound (decimal 4)))
     checkParse declaration "int a[4] = {};" $
-        Declaration [] (IntSpecifier :| []) ((sizedArray, Just (BracedInitializer [])) :| [])
+        Declaration [] (IntSpecifier :| []) ((sizedArray, Just (braced [])) :| [])
     checkParse declaration "int a[] = {1, 2};" $
-        declarationWith (BracedInitializer [([], value 1), ([], value 2)])
+        declarationWith (braced [([], value 1), ([], value 2)])
     checkParse declaration "int a<: :> = <% {1,}, [2].field = 7, %>;" $
         declarationWith $
-            BracedInitializer
-                [ ([], BracedInitializer [([], value 1)])
+            braced
+                [ ([], braced [([], value 1)])
                 , ([ArrayDesignator (decimal 2), MemberDesignator (Identifier "field")], value 7)
                 ]
     traverse_ (rejectParse declaration) ["int a[] = {,};", "int a[] = {1,,};", "int a[] = {{1};"]
@@ -174,7 +179,7 @@ designatedInitializers = withTests 1 $ property $ do
     let value = OperatorExpression (AssignmentApplication Assign (name "x") (decimal 7))
     let entry = ([ArrayDesignator index], ExpressionInitializer value)
     checkParse declaration "int a[] = {[1 + 2] = x = 7};" $
-        Declaration [] (IntSpecifier :| []) ((array, Just (BracedInitializer [entry])) :| [])
+        Declaration [] (IntSpecifier :| []) ((array, Just (BracedInitializer (InitializerList [entry]))) :| [])
     traverse_
         (rejectParse declaration)
         ["int a[] = {[2] 7};", "int a[] = {[i = 2] = 7};", "int a[] = {[1, 2] = 7};", "int a[] = {[2] = };"]

@@ -3,6 +3,7 @@
 module Cverity.Syntax.Parser.Expression.Operator where
 
 import Control.Applicative (empty, many, (<|>))
+import Control.Monad (guard)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
@@ -35,6 +36,7 @@ import {-# SOURCE #-} Cverity.Syntax.Parser.Expression
     , expressionWithConditional
     , unaryExpression
     )
+import Cverity.Syntax.Parser.Expression.CompoundLiteral (compoundLiteral, compoundLiteralType)
 import Cverity.Syntax.Parser.Expression.Primary (primary)
 import Cverity.Syntax.Parser.TypeName (typeName)
 
@@ -88,7 +90,11 @@ postfixContinuation base = do
     return (foldl' (flip ($)) base suffixes)
 
 postfixExpression :: Parser Expression
-postfixExpression = primary expression >>= postfixContinuation
+postfixExpression = do
+    let compound = do
+            (storage, target) <- try (between (punctuatorSymbol "(") (punctuatorSymbol ")") compoundLiteralType)
+            compoundLiteral storage target
+    (compound <|> primary expression) >>= postfixContinuation
 
 prefixExpression :: Parser Expression
 prefixExpression = do
@@ -103,9 +109,12 @@ sizeofExpression :: Parser Expression
 sizeofExpression = do
     _ <- keyword KwSizeof
     let parenthesized = do
-            operand <- between (punctuatorSymbol "(") (punctuatorSymbol ")") (Left <$> typeName <|> Right <$> expression)
+            operand <-
+                between (punctuatorSymbol "(") (punctuatorSymbol ")") (Left <$> compoundLiteralType <|> Right <$> expression)
             case operand of
-                Left target -> return (SizeofTypeApplication target)
+                Left (storage, target) ->
+                    SizeofExpressionApplication <$> (compoundLiteral storage target >>= postfixContinuation)
+                        <|> (SizeofTypeApplication target <$ guard (null storage))
                 Right base -> SizeofExpressionApplication <$> postfixContinuation base
     OperatorExpression
         <$> (parenthesized <|> SizeofExpressionApplication <$> unaryExpression)
@@ -117,9 +126,12 @@ alignofExpression = do
 
 castOrParenthesizedExpression :: Parser Expression
 castOrParenthesizedExpression = do
-    operand <- between (punctuatorSymbol "(") (punctuatorSymbol ")") (Left <$> typeName <|> Right <$> expression)
+    operand <-
+        between (punctuatorSymbol "(") (punctuatorSymbol ")") (Left <$> compoundLiteralType <|> Right <$> expression)
     case operand of
-        Left target -> OperatorExpression . CastApplication target <$> expressionWithCast
+        Left (storage, target) ->
+            (compoundLiteral storage target >>= postfixContinuation)
+                <|> (guard (null storage) *> (OperatorExpression . CastApplication target <$> expressionWithCast))
         Right base -> postfixContinuation base
 
 data OperatorLevel

@@ -13,5 +13,5 @@ data Declaration
     = Declaration
         [TypeQualifier]
         (NonEmpty TypeSpecifier)
-        (NonEmpty (TypeShape Expression Identifier, Maybe Initializer))
+        (NonEmpty (TypeShape Expression Identifier, Maybe (Initializer Expression)))
     deriving (Eq, Show)

@@ -7,30 +7,35 @@ import Data.Maybe (fromMaybe)
 
 import Text.Megaparsec (between, sepEndBy)
 
-import Cverity.Syntax.AST.Declaration.Initializer (Designator (..), Initializer (..))
+import Cverity.Syntax.AST.Declaration.Initializer
+    ( Designator (..)
+    , Initializer (..)
+    , InitializerList (InitializerList)
+    )
+import Cverity.Syntax.AST.Expression (Expression)
 import Cverity.Syntax.Common (Parser)
 import Cverity.Syntax.Lexer.Identifier (identifier)
 import Cverity.Syntax.Lexer.Punctuator (punctuatorSymbol)
-import Cverity.Syntax.Parser.Expression (expressionWithAssignment, expressionWithConditional)
+import {-# SOURCE #-} Cverity.Syntax.Parser.Expression (expressionWithAssignment, expressionWithConditional)
 
-designator :: Parser Designator
+designator :: Parser (Designator Expression)
 designator =
     MemberDesignator <$> (punctuatorSymbol "." *> identifier)
         <|> ArrayDesignator <$> between (punctuatorSymbol "[") (punctuatorSymbol "]") expressionWithConditional
 
-initializerEntry :: Parser ([Designator], Initializer)
+initializerEntry :: Parser ([Designator Expression], Initializer Expression)
 initializerEntry = do
     designation <- optional (some designator <* punctuatorSymbol "=")
     value <- initializer
     return (fromMaybe [] designation, value)
 
-bracedInitializer :: Parser Initializer
-bracedInitializer =
-    BracedInitializer
+initializerList :: Parser (InitializerList Expression)
+initializerList =
+    InitializerList
         <$> between
             (punctuatorSymbol "{")
             (punctuatorSymbol "}")
             (initializerEntry `sepEndBy` punctuatorSymbol ",")
 
-initializer :: Parser Initializer
-initializer = bracedInitializer <|> ExpressionInitializer <$> expressionWithAssignment
+initializer :: Parser (Initializer Expression)
+initializer = BracedInitializer <$> initializerList <|> ExpressionInitializer <$> expressionWithAssignment

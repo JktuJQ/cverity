@@ -15,7 +15,20 @@ import Hedgehog (Property, PropertyT, annotate, failure, property, withTests, (=
 import Test.Tasty (TestTree, testGroup)
 import Test.Tasty.Hedgehog (testPropertyNamed)
 
+import Cverity.Syntax.AST.Declaration.Initializer
+    ( Initializer (ExpressionInitializer)
+    , InitializerList (InitializerList)
+    )
 import Cverity.Syntax.AST.Expression (Expression (..))
+import Cverity.Syntax.AST.Expression.CompoundLiteral
+    ( CompoundLiteral (CompoundLiteral)
+    , CompoundStorage (ConstexprStorage, StaticStorage)
+    )
+import Cverity.Syntax.AST.Expression.GenericSelection
+    ( GenericAssociation (TypeAssociation)
+    , GenericAssociations (WithDefault, WithoutDefault)
+    , GenericSelection (GenericSelection)
+    )
 import Cverity.Syntax.AST.Expression.Identifier (Identifier (Identifier))
 import Cverity.Syntax.AST.Expression.Literal
     ( IntegerBase (Decimal)
@@ -41,7 +54,7 @@ import Cverity.Syntax.AST.TypeName.Qualifiers
     )
 import Cverity.Syntax.AST.TypeName.Specifiers (TypeSpecifier (..))
 import Cverity.Syntax.AST.TypeName.TypeShapes
-    ( ArrayBound (ExpressionBound)
+    ( ArrayBound (ExpressionBound, OmittedBound)
     , ArrayShape (ArrayShape)
     , FunctionParameters (FixedParameters)
     , FunctionShape (FunctionShape)
@@ -263,6 +276,66 @@ invalidTypeSpecifiers = withTests 1 $ property $ do
                 Right result -> annotate (show result) >> failure
     traverse_ check ["sizeof(int int)", "sizeof((int int)x)", "alignof(unsigned float)", "(long long long)x"]
 
+compoundLiterals :: Property
+compoundLiterals = withTests 1 $ property $ do
+    let int = TypeName [] (IntSpecifier :| []) Nothing
+    let array = Array (ArrayShape (TypeNameSlot ()) [] OmittedBound)
+    let arrayType = TypeName [] (IntSpecifier :| []) (Just array)
+    let values = InitializerList [([], ExpressionInitializer (decimal 1)), ([], ExpressionInitializer (decimal 2))]
+    let arrayLiteral = CompoundLiteralExpression (CompoundLiteral [] arrayType values)
+    let one = InitializerList [([], ExpressionInitializer (decimal 1))]
+    let scalar = CompoundLiteralExpression (CompoundLiteral [] int one)
+    let subscript = OperatorExpression (SubscriptApplication arrayLiteral (decimal 1))
+    checkExpression "(int[]){1, 2}[1]" subscript
+    checkExpression "sizeof (int[]){1, 2}[1]" (OperatorExpression (SizeofExpressionApplication subscript))
+    checkExpression "++(int){1}" (unary PreIncrement scalar)
+    checkExpression
+        "(static int){}"
+        (CompoundLiteralExpression (CompoundLiteral [StaticStorage] int (InitializerList [])))
+    let staticConstant storage = CompoundLiteralExpression (CompoundLiteral storage int one)
+    checkExpression "(static constexpr int){1}" (staticConstant [StaticStorage, ConstexprStorage])
+    checkExpression "(constexpr static int){1}" (staticConstant [ConstexprStorage, StaticStorage])
+    traverse_
+        rejectExpression
+        [ "(static int)x"
+        , "sizeof(static int)"
+        , "(int){1,,}"
+        , "(int){1"
+        , "(static register int){1}"
+        , "(static static int){1}"
+        , "(constexpr static thread_local int){1}"
+        ]
+
+genericSelections :: Property
+genericSelections = withTests 1 $ property $ do
+    let name = IdentifierExpression . Identifier
+    let int = TypeName [] (IntSpecifier :| []) Nothing
+    let chooseFunction =
+            GenericSelectionExpression $
+                GenericSelection (name "x") (WithDefault [TypeAssociation int (name "f")] (name "g"))
+    let control = binary Comma (name "x") (name "y")
+    let chooseValue = GenericSelectionExpression (GenericSelection control (WithDefault [] (decimal 1)))
+    checkExpression
+        "_Generic(x, int: f, default: g)(x)"
+        (OperatorExpression (CallApplication chooseFunction [name "x"]))
+    checkExpression "_Generic((x, y), default: 1)" chooseValue
+    checkExpression "_Generic(x, int: 1)" $
+        GenericSelectionExpression
+            (GenericSelection (name "x") (WithoutDefault (TypeAssociation int (decimal 1) :| [])))
+    let selectionWithDefault =
+            GenericSelectionExpression
+                (GenericSelection (name "x") (WithDefault [TypeAssociation int (decimal 2)] (decimal 1)))
+    checkExpression "_Generic(x, default: 1, int: 2)" selectionWithDefault
+    checkExpression "_Generic(x, int: 2, default: 1)" selectionWithDefault
+    traverse_
+        rejectExpression
+        [ "_Generic(x)"
+        , "_Generic(x, int 1)"
+        , "_Generic(x, default: 0,)"
+        , "_Generic(x, default:)"
+        , "_Generic(x, default: 1, int: 2, default: 3)"
+        ]
+
 tests :: TestTree
 tests =
     testGroup
@@ -284,6 +357,8 @@ tests =
             , testPropertyNamed "Parses conditionals and assignment operands" "conditionalOperators" conditionalOperators
             , testPropertyNamed "Parses sizeof expressions" "sizeofExpressions" sizeofExpressions
             , testPropertyNamed "Parses type operands and casts" "typeOperators" typeOperators
+            , testPropertyNamed "Parses compound literals" "compoundLiterals" compoundLiterals
+            , testPropertyNamed "Parses generic selections" "genericSelections" genericSelections
             , testPropertyNamed "Rejects invalid type specifier combinations" "invalidTypeSpecifiers" invalidTypeSpecifiers
             ]
         , testGroup
