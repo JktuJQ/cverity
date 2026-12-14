@@ -50,6 +50,7 @@ library cverity-core
                     , Cverity.Syntax.AST.Statement
                     , Cverity.Syntax.AST.Statement.Block
                     , Cverity.Syntax.AST.Statement.Label
+                    , Cverity.Syntax.AST.TranslationUnit
                     , Cverity.Syntax.AST.TypeName
                     , Cverity.Syntax.AST.TypeName.Qualifiers
                     , Cverity.Syntax.AST.TypeName.Specifiers
@@ -85,6 +86,7 @@ library cverity-core
                     , Cverity.Syntax.Parser.Expression.Primary
                     , Cverity.Syntax.Parser.ExternalDeclaration
                     , Cverity.Syntax.Parser.Statement
+                    , Cverity.Syntax.Parser.TranslationUnit
                     , Cverity.Syntax.Parser.TypeName
                     , Cverity.Syntax.Parser.TypeName.SpecifierQualifierList
                     , Cverity.Syntax.Parser.TypeName.TypeShapes
@@ -117,6 +119,7 @@ test-suite cverity-test
                     , Syntax.Parser.ExpressionTest
                     , Syntax.Parser.ExternalDeclarationTest
                     , Syntax.Parser.StatementTest
+                    , Syntax.Parser.TranslationUnitTest
                     , Syntax.Parser.TypeNameTest
     type:             exitcode-stdio-1.0
 
