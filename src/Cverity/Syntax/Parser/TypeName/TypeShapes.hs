@@ -7,7 +7,7 @@ import Control.Monad (guard)
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import Data.Maybe (fromMaybe)
 
-import Text.Megaparsec (between, try)
+import Text.Megaparsec (try)
 
 import Cverity.Syntax.AST.Expression (Expression)
 import Cverity.Syntax.AST.TypeName.Qualifiers (PointerLayer (PointerLayer), TypeQualifier)
@@ -25,7 +25,11 @@ import Cverity.Syntax.Common (Parser)
 import Cverity.Syntax.Keyword (Keyword (KwStatic))
 import Cverity.Syntax.Lexer (keyword)
 import Cverity.Syntax.Lexer.Identifier (identifier)
-import Cverity.Syntax.Lexer.Punctuator (punctuatorSymbol)
+import Cverity.Syntax.Lexer.Punctuator
+    ( BracketPair (Parentheses, SquareBrackets)
+    , bracketed
+    , punctuatorSymbol
+    )
 import {-# SOURCE #-} Cverity.Syntax.Parser.Expression (expressionWithAssignment)
 import Cverity.Syntax.Parser.TypeName.SpecifierQualifierList (specifierQualifierList, typeQualifier)
 
@@ -62,7 +66,7 @@ arrayContents allowQualifiedStar = do
 arraySuffix :: Bool -> Parser (TypeShape Expression name -> TypeShape Expression name)
 arraySuffix allowQualifiedStar = do
     (qualifiers, bound) <-
-        between (punctuatorSymbol "[") (punctuatorSymbol "]") (arrayContents allowQualifiedStar)
+        bracketed SquareBrackets (arrayContents allowQualifiedStar)
     return (\base -> Array (ArrayShape base qualifiers bound))
 
 parameter :: Parser (Parameter Expression)
@@ -90,13 +94,13 @@ functionParameters =
 
 functionSuffix :: Parser (TypeShape Expression name -> TypeShape Expression name)
 functionSuffix = do
-    parameters <- between (punctuatorSymbol "(") (punctuatorSymbol ")") functionParameters
+    parameters <- bracketed Parentheses functionParameters
     return (\base -> Function (FunctionShape base parameters))
 
 typeShapeWith :: Parser name -> Parser (TypeShape Expression name)
 typeShapeWith name =
     let direct = do
-            base <- (TypeNameSlot <$> name) <|> between (punctuatorSymbol "(") (punctuatorSymbol ")") (typeShapeWith name)
+            base <- (TypeNameSlot <$> name) <|> bracketed Parentheses (typeShapeWith name)
             suffixes <- many (arraySuffix True <|> functionSuffix)
             return (foldl' (flip ($)) base suffixes)
      in pointerShape direct <|> direct
@@ -104,7 +108,7 @@ typeShapeWith name =
 abstractTypeShape :: Parser (TypeShape Expression ())
 abstractTypeShape =
     let direct = do
-            nested <- optional (try (between (punctuatorSymbol "(") (punctuatorSymbol ")") abstractTypeShape))
+            nested <- optional (try (bracketed Parentheses abstractTypeShape))
             suffixes <- many (arraySuffix False <|> functionSuffix)
             let base = fromMaybe (TypeNameSlot ()) nested
             guard (not (null suffixes && null nested))

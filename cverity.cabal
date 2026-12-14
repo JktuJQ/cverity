@@ -81,6 +81,7 @@ library cverity-core
                     , Cverity.Syntax.Parser.Expression.Literal
                     , Cverity.Syntax.Parser.Expression.Operator
                     , Cverity.Syntax.Parser.Expression.Primary
+                    , Cverity.Syntax.Parser.Statement
                     , Cverity.Syntax.Parser.TypeName
                     , Cverity.Syntax.Parser.TypeName.SpecifierQualifierList
                     , Cverity.Syntax.Parser.TypeName.TypeShapes
@@ -110,6 +111,7 @@ test-suite cverity-test
     other-modules:    Syntax.Lexer.LiteralTest
                     , Syntax.Parser.DeclarationTest
                     , Syntax.Parser.ExpressionTest
+                    , Syntax.Parser.StatementTest
                     , Syntax.Parser.TypeNameTest
     type:             exitcode-stdio-1.0
 

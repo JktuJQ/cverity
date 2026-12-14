@@ -9,6 +9,6 @@ data BlockItem statement
     | BlockLabel Label
     deriving (Eq, Show)
 
-data Block statement
+newtype Block statement
     = Block [BlockItem statement]
     deriving (Eq, Show)

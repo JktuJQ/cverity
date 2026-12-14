@@ -3,6 +3,7 @@
 module Cverity.Syntax.Lexer.Literal.Number.Floating where
 
 import Control.Applicative (optional, (<|>))
+import Control.Monad (void)
 import Data.Maybe (fromMaybe)
 
 import Text.Megaparsec (oneOf, try)
@@ -66,7 +67,7 @@ floatingWith :: FloatingBase -> Parser FloatingLiteral
 floatingWith base = do
     let (prefix, digit, exponentMarkers) = case base of
             DecimalFloating -> (return (), digitChar, ['e', 'E'])
-            HexadecimalFloating -> (() <$ (string "0x" <|> string "0X"), hexDigitChar, ['p', 'P'])
+            HexadecimalFloating -> (void (string "0x" <|> string "0X"), hexDigitChar, ['p', 'P'])
     (whole, marker) <- try $ do
         _ <- prefix
         whole <- fromMaybe [] <$> optional (digitSequence digit digit)

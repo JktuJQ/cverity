@@ -9,7 +9,7 @@ import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 
 import Control.Monad.Combinators.Expr qualified as Expr
-import Text.Megaparsec (between, sepBy, try)
+import Text.Megaparsec (sepBy, try)
 
 import Cverity.Syntax.AST.Expression (Expression (OperatorExpression))
 import Cverity.Syntax.AST.Expression.MemberAccess (MemberAccess (DirectMember, PointerMember))
@@ -28,7 +28,12 @@ import Cverity.Syntax.Common (Parser)
 import Cverity.Syntax.Keyword (Keyword (KwAlignof, KwSizeof))
 import Cverity.Syntax.Lexer (keyword, lexeme)
 import Cverity.Syntax.Lexer.Identifier (identifier)
-import Cverity.Syntax.Lexer.Punctuator (punctuator, punctuatorSymbol)
+import Cverity.Syntax.Lexer.Punctuator
+    ( BracketPair (Parentheses, SquareBrackets)
+    , bracketed
+    , punctuator
+    , punctuatorSymbol
+    )
 import {-# SOURCE #-} Cverity.Syntax.Parser.Expression
     ( expression
     , expressionWithAssignment
@@ -61,13 +66,13 @@ unaryOperatorAt position =
 
 subscriptSuffix :: Parser (Expression -> Expression)
 subscriptSuffix = do
-    index <- between (punctuatorSymbol "[") (punctuatorSymbol "]") expression
+    index <- bracketed SquareBrackets expression
     return (\base -> OperatorExpression (SubscriptApplication base index))
 
 callSuffix :: Parser (Expression -> Expression)
 callSuffix = do
     arguments <-
-        between (punctuatorSymbol "(") (punctuatorSymbol ")") (expressionWithAssignment `sepBy` punctuatorSymbol ",")
+        bracketed Parentheses (expressionWithAssignment `sepBy` punctuatorSymbol ",")
     return (\callee -> OperatorExpression (CallApplication callee arguments))
 
 memberSuffix :: Parser (Expression -> Expression)
@@ -79,7 +84,7 @@ memberSuffix = do
 postfixUpdateSuffix :: Parser (Expression -> Expression)
 postfixUpdateSuffix = do
     operator <- unaryOperatorAt PostfixPosition
-    return (\base -> OperatorExpression (UnaryApplication operator base))
+    return (OperatorExpression . UnaryApplication operator)
 
 postfixSuffix :: Parser (Expression -> Expression)
 postfixSuffix = subscriptSuffix <|> callSuffix <|> memberSuffix <|> postfixUpdateSuffix
@@ -92,7 +97,7 @@ postfixContinuation base = do
 postfixExpression :: Parser Expression
 postfixExpression = do
     let compound = do
-            (storage, target) <- try (between (punctuatorSymbol "(") (punctuatorSymbol ")") compoundLiteralType)
+            (storage, target) <- try (bracketed Parentheses compoundLiteralType)
             compoundLiteral storage target
     (compound <|> primary expression) >>= postfixContinuation
 
@@ -110,7 +115,7 @@ sizeofExpression = do
     _ <- keyword KwSizeof
     let parenthesized = do
             operand <-
-                between (punctuatorSymbol "(") (punctuatorSymbol ")") (Left <$> compoundLiteralType <|> Right <$> expression)
+                bracketed Parentheses (Left <$> compoundLiteralType <|> Right <$> expression)
             case operand of
                 Left (storage, target) ->
                     SizeofExpressionApplication <$> (compoundLiteral storage target >>= postfixContinuation)
@@ -122,12 +127,12 @@ sizeofExpression = do
 alignofExpression :: Parser Expression
 alignofExpression = do
     _ <- keyword KwAlignof
-    OperatorExpression . AlignofApplication <$> between (punctuatorSymbol "(") (punctuatorSymbol ")") typeName
+    OperatorExpression . AlignofApplication <$> bracketed Parentheses typeName
 
 castOrParenthesizedExpression :: Parser Expression
 castOrParenthesizedExpression = do
     operand <-
-        between (punctuatorSymbol "(") (punctuatorSymbol ")") (Left <$> compoundLiteralType <|> Right <$> expression)
+        bracketed Parentheses (Left <$> compoundLiteralType <|> Right <$> expression)
     case operand of
         Left (storage, target) ->
             (compoundLiteral storage target >>= postfixContinuation)

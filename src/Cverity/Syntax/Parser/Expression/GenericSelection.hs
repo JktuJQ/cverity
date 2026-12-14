@@ -7,7 +7,6 @@ import Data.Either (partitionEithers)
 import Data.List.NonEmpty qualified as NonEmpty
 
 import Control.Monad.Combinators.NonEmpty (sepBy1)
-import Text.Megaparsec (between)
 
 import Cverity.Syntax.AST.Expression (Expression (GenericSelectionExpression))
 import Cverity.Syntax.AST.Expression.GenericSelection
@@ -18,7 +17,7 @@ import Cverity.Syntax.AST.Expression.GenericSelection
 import Cverity.Syntax.Common (Parser)
 import Cverity.Syntax.Keyword (Keyword (KwDefault, KwGeneric))
 import Cverity.Syntax.Lexer (keyword)
-import Cverity.Syntax.Lexer.Punctuator (punctuatorSymbol)
+import Cverity.Syntax.Lexer.Punctuator (BracketPair (Parentheses), bracketed, punctuatorSymbol)
 import {-# SOURCE #-} Cverity.Syntax.Parser.Expression (expressionWithAssignment)
 import Cverity.Syntax.Parser.TypeName (typeName)
 
@@ -44,7 +43,7 @@ genericAssociations = do
 genericSelection :: Parser Expression
 genericSelection = do
     _ <- keyword KwGeneric
-    between (punctuatorSymbol "(") (punctuatorSymbol ")") $ do
+    bracketed Parentheses $ do
         controlling <- expressionWithAssignment
         _ <- punctuatorSymbol ","
         GenericSelectionExpression . GenericSelection controlling <$> genericAssociations

@@ -1,5 +1,3 @@
-{-# LANGUAGE OverloadedStrings #-}
-
 module Cverity.Syntax.Lexer.Literal.Bool where
 
 import Control.Applicative ((<|>))

@@ -65,5 +65,4 @@ integerSuffix =
 integerConstant :: Parser IntegerLiteral
 integerConstant = do
     (base, digits) <- decimal <|> hexadecimal <|> binary <|> octal
-    suffix <- integerSuffix
-    return (IntegerConstant base (integerDigitValue base digits) suffix)
+    IntegerConstant base (integerDigitValue base digits) <$> integerSuffix

@@ -3,7 +3,7 @@ module Cverity.Syntax.AST.Statement.Label where
 import Cverity.Syntax.AST.Expression (Expression)
 import Cverity.Syntax.AST.Expression.Identifier (Identifier)
 
-data LabelName
+newtype LabelName
     = LabelName Identifier
     deriving (Eq, Show)
 

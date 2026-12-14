@@ -1,5 +1,3 @@
-{-# LANGUAGE OverloadedStrings #-}
-
 module Cverity.Syntax.Lexer.Literal.Nullptr where
 
 import Cverity.Syntax.AST.Expression.Literal (Literal (NullptrLiteral))

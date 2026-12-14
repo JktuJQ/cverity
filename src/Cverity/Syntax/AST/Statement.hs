@@ -6,8 +6,7 @@ import Cverity.Syntax.AST.Statement.Block (Block)
 import Cverity.Syntax.AST.Statement.Label (Label, LabelName)
 
 data Statement
-    = ExpressionStatement (Maybe Expression)
-    | CompoundStatement (Block Statement)
+    = CompoundStatement (Block Statement)
     | LabeledStatement Label Statement
     | IfStatement Expression Statement (Maybe Statement)
     | SwitchStatement Expression Statement
@@ -18,4 +17,5 @@ data Statement
     | ContinueStatement
     | BreakStatement
     | ReturnStatement (Maybe Expression)
+    | ExpressionStatement (Maybe Expression)
     deriving (Eq, Show)

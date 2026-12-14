@@ -7,10 +7,9 @@ data Designator expression
     | MemberDesignator Identifier
     deriving (Eq, Show)
 
-data InitializerList expression
+newtype InitializerList expression
     = InitializerList [([Designator expression], Initializer expression)]
     deriving (Eq, Show)
-
 data Initializer expression
     = ExpressionInitializer expression
     | BracedInitializer (InitializerList expression)

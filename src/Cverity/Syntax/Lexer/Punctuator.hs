@@ -8,7 +8,7 @@ import Data.Ord (Down (Down))
 import Data.Text (Text)
 import Data.Text qualified as Text
 
-import Text.Megaparsec (choice, try)
+import Text.Megaparsec (between, choice, try)
 import Text.Megaparsec.Char (string)
 
 import Cverity.Syntax.Common (Parser)
@@ -95,3 +95,19 @@ punctuatorSymbol expected = lexeme $ try $ do
 
 terminated :: Parser a -> Parser a
 terminated = (<* punctuatorSymbol ";")
+
+data BracketPair
+    = Parentheses
+    | SquareBrackets
+    | Braces
+    deriving (Bounded, Enum, Eq, Show)
+
+bracketSpellings :: BracketPair -> (Text, Text)
+bracketSpellings Parentheses = ("(", ")")
+bracketSpellings SquareBrackets = ("[", "]")
+bracketSpellings Braces = ("{", "}")
+
+bracketed :: BracketPair -> Parser a -> Parser a
+bracketed pair =
+    let (opening, closing) = bracketSpellings pair
+     in between (punctuatorSymbol opening) (punctuatorSymbol closing)
