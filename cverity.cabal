@@ -45,6 +45,9 @@ library cverity-core
                     , Cverity.Syntax.AST.Expression.Literal
                     , Cverity.Syntax.AST.Expression.MemberAccess
                     , Cverity.Syntax.AST.Expression.Operator
+                    , Cverity.Syntax.AST.Statement
+                    , Cverity.Syntax.AST.Statement.Block
+                    , Cverity.Syntax.AST.Statement.Label
                     , Cverity.Syntax.AST.TypeName
                     , Cverity.Syntax.AST.TypeName.Qualifiers
                     , Cverity.Syntax.AST.TypeName.Specifiers
