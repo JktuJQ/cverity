@@ -16,7 +16,8 @@ import Test.Tasty (TestTree, testGroup)
 import Test.Tasty.Hedgehog (testPropertyNamed)
 
 import Cverity.Syntax.AST.Declaration.Initializer
-    ( Initializer (ExpressionInitializer)
+    ( Designator (MemberDesignator)
+    , Initializer (ExpressionInitializer)
     , InitializerList (InitializerList)
     )
 import Cverity.Syntax.AST.Expression (Expression (..))
@@ -52,7 +53,12 @@ import Cverity.Syntax.AST.TypeName.Qualifiers
     ( PointerLayer (PointerLayer)
     , TypeQualifier (ConstQualifier, VolatileQualifier)
     )
-import Cverity.Syntax.AST.TypeName.Specifiers (TypeSpecifier (..))
+import Cverity.Syntax.AST.TypeName.Specifiers
+    ( EnumSpecifier (EnumReference)
+    , SpecifierQualifierList (SpecifierQualifierList)
+    , StructOrUnionSpecifier (StructOrUnionReference)
+    , TypeSpecifier (..)
+    )
 import Cverity.Syntax.AST.TypeName.TypeShapes
     ( ArrayBound (ExpressionBound, OmittedBound)
     , ArrayShape (ArrayShape)
@@ -222,50 +228,76 @@ sizeofExpressions = withTests 1 $ property $ do
     checkExpression "sizeof((int)x)" (sizeof (OperatorExpression (CastApplication int (name "x"))))
     rejectExpression "sizeof()"
   where
-    int = TypeName [] (IntSpecifier :| []) Nothing
+    int = TypeName (SpecifierQualifierList [] (IntSpecifier :| [])) Nothing
 
 typeOperators :: Property
 typeOperators = withTests 1 $ property $ do
     let name = IdentifierExpression . Identifier
-    let int = TypeName [] (IntSpecifier :| []) Nothing
+    let int = TypeName (SpecifierQualifierList [] (IntSpecifier :| [])) Nothing
     let hole = TypeNameSlot ()
     let pointer layers base = Pointer (PointerShape layers base)
     let indirection = pointer (PointerLayer [] :| []) hole
     let array base bound = Array (ArrayShape base [] (ExpressionBound bound))
-    let intWith shape = TypeName [] (IntSpecifier :| []) (Just shape)
+    let intWith shape = TypeName (SpecifierQualifierList [] (IntSpecifier :| [])) (Just shape)
     let sizeofType = OperatorExpression . SizeofTypeApplication
     let cast target operand = OperatorExpression (CastApplication target operand)
     checkExpression "(int)*p" (cast int (unary Dereference (name "p")))
+    let bitInt = TypeName (SpecifierQualifierList [] (BitIntSpecifier (decimal 17) :| [])) Nothing
+    checkExpression "(_BitInt(17))x" (cast bitInt (name "x"))
+    checkExpression "sizeof(_BitInt(17))" (sizeofType bitInt)
     checkExpression "(x)*p" (binary Multiply (name "x") (name "p"))
     checkExpression "(x)++" (unary PostIncrement (name "x"))
     checkExpression "(int)x++" (cast int (unary PostIncrement (name "x")))
     checkExpression "((int)x)++" (unary PostIncrement (cast int (name "x")))
     checkExpression
         "(int)(long)x * y"
-        (binary Multiply (cast int (cast (TypeName [] (LongSpecifier :| []) Nothing) (name "x"))) (name "y"))
+        ( binary
+            Multiply
+            (cast int (cast (TypeName (SpecifierQualifierList [] (LongSpecifier :| [])) Nothing) (name "x")))
+            (name "y")
+        )
     checkExpression "-(int)x" (unary Negate (cast int (name "x")))
     checkExpression
         "sizeof(long const unsigned int * volatile * const)"
         ( OperatorExpression $
             SizeofTypeApplication $
                 TypeName
-                    [ConstQualifier]
-                    (LongSpecifier :| [UnsignedSpecifier, IntSpecifier])
+                    (SpecifierQualifierList [ConstQualifier] (LongSpecifier :| [UnsignedSpecifier, IntSpecifier]))
                     (Just (pointer (PointerLayer [VolatileQualifier] :| [PointerLayer [ConstQualifier]]) hole))
         )
     checkExpression "sizeof(long long)" $
-        OperatorExpression (SizeofTypeApplication (TypeName [] (LongSpecifier :| [LongSpecifier]) Nothing))
+        OperatorExpression
+            (SizeofTypeApplication (TypeName (SpecifierQualifierList [] (LongSpecifier :| [LongSpecifier])) Nothing))
     checkExpression "_Alignof(int *)" $
-        OperatorExpression (AlignofApplication (TypeName [] (IntSpecifier :| []) (Just indirection)))
+        OperatorExpression
+            (AlignofApplication (TypeName (SpecifierQualifierList [] (IntSpecifier :| [])) (Just indirection)))
     checkExpression "alignof(unsigned long)" $
-        OperatorExpression (AlignofApplication (TypeName [] (UnsignedSpecifier :| [LongSpecifier]) Nothing))
+        OperatorExpression
+            ( AlignofApplication
+                (TypeName (SpecifierQualifierList [] (UnsignedSpecifier :| [LongSpecifier])) Nothing)
+            )
     checkExpression "sizeof(int [3])" (sizeofType (intWith (array hole (decimal 3))))
     checkExpression "sizeof(int (*)[3])" (sizeofType (intWith (array indirection (decimal 3))))
     checkExpression "sizeof(int[sizeof(int)])" (sizeofType (intWith (array hole (sizeofType int))))
-    let parameters = FixedParameters [Parameter [] (IntSpecifier :| []) (UnnamedParameter Nothing)]
+    let parameters = FixedParameters [Parameter (SpecifierQualifierList [] (IntSpecifier :| [])) (UnnamedParameter Nothing)]
     let functionPointer = Function (FunctionShape indirection parameters)
     checkExpression "(int (*)(int))fp" (cast (intWith functionPointer) (name "fp"))
     traverse_ rejectExpression ["alignof(x)", "++(int)x", "(int)", "sizeof(const)"]
+
+taggedTypeExpressions :: Property
+taggedTypeExpressions = withTests 1 $ property $ do
+    let structure =
+            TypeName (SpecifierQualifierList [] (StructSpecifier (StructOrUnionReference (Identifier "S")) :| [])) Nothing
+    let union =
+            TypeName (SpecifierQualifierList [] (UnionSpecifier (StructOrUnionReference (Identifier "U")) :| [])) Nothing
+    let enumeration = TypeName (SpecifierQualifierList [] (EnumSpecifier (EnumReference (Identifier "E")) :| [])) Nothing
+    checkExpression "sizeof(struct S)" (OperatorExpression (SizeofTypeApplication structure))
+    checkExpression "alignof(union U)" (OperatorExpression (AlignofApplication union))
+    checkExpression "(enum E)1" (OperatorExpression (CastApplication enumeration (decimal 1)))
+    let field = Identifier "x"
+    let values = InitializerList [([MemberDesignator field], ExpressionInitializer (decimal 1))]
+    let compound = CompoundLiteralExpression (CompoundLiteral [] structure values)
+    checkExpression "(struct S){.x = 1}.x" (OperatorExpression (MemberApplication DirectMember compound field))
 
 invalidTypeSpecifiers :: Property
 invalidTypeSpecifiers = withTests 1 $ property $ do
@@ -274,13 +306,21 @@ invalidTypeSpecifiers = withTests 1 $ property $ do
             case parse expression "<expression>" source of
                 Left err -> Text.isInfixOf "invalid combination of type specifiers" (Text.pack (errorBundlePretty err)) === True
                 Right result -> annotate (show result) >> failure
-    traverse_ check ["sizeof(int int)", "sizeof((int int)x)", "alignof(unsigned float)", "(long long long)x"]
+    traverse_
+        check
+        [ "sizeof(int int)"
+        , "sizeof((int int)x)"
+        , "alignof(unsigned float)"
+        , "(long long long)x"
+        , "sizeof(long _BitInt(17))"
+        , "sizeof(_BitInt(8) _BitInt(9))"
+        ]
 
 compoundLiterals :: Property
 compoundLiterals = withTests 1 $ property $ do
-    let int = TypeName [] (IntSpecifier :| []) Nothing
+    let int = TypeName (SpecifierQualifierList [] (IntSpecifier :| [])) Nothing
     let array = Array (ArrayShape (TypeNameSlot ()) [] OmittedBound)
-    let arrayType = TypeName [] (IntSpecifier :| []) (Just array)
+    let arrayType = TypeName (SpecifierQualifierList [] (IntSpecifier :| [])) (Just array)
     let values = InitializerList [([], ExpressionInitializer (decimal 1)), ([], ExpressionInitializer (decimal 2))]
     let arrayLiteral = CompoundLiteralExpression (CompoundLiteral [] arrayType values)
     let one = InitializerList [([], ExpressionInitializer (decimal 1))]
@@ -309,7 +349,7 @@ compoundLiterals = withTests 1 $ property $ do
 genericSelections :: Property
 genericSelections = withTests 1 $ property $ do
     let name = IdentifierExpression . Identifier
-    let int = TypeName [] (IntSpecifier :| []) Nothing
+    let int = TypeName (SpecifierQualifierList [] (IntSpecifier :| [])) Nothing
     let chooseFunction =
             GenericSelectionExpression $
                 GenericSelection (name "x") (WithDefault [TypeAssociation int (name "f")] (name "g"))
@@ -357,6 +397,7 @@ tests =
             , testPropertyNamed "Parses conditionals and assignment operands" "conditionalOperators" conditionalOperators
             , testPropertyNamed "Parses sizeof expressions" "sizeofExpressions" sizeofExpressions
             , testPropertyNamed "Parses type operands and casts" "typeOperators" typeOperators
+            , testPropertyNamed "Parses tagged types in expressions" "taggedTypeExpressions" taggedTypeExpressions
             , testPropertyNamed "Parses compound literals" "compoundLiterals" compoundLiterals
             , testPropertyNamed "Parses generic selections" "genericSelections" genericSelections
             , testPropertyNamed "Rejects invalid type specifier combinations" "invalidTypeSpecifiers" invalidTypeSpecifiers

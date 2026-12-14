@@ -8,10 +8,11 @@ import Data.Foldable (traverse_)
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import Data.Text (Text)
 
+import Text.Megaparsec (errorBundlePretty)
+
 import Hedgehog (Property, PropertyT, annotate, failure, property, withTests, (===))
 import Test.Tasty (TestTree, testGroup)
 import Test.Tasty.Hedgehog (testPropertyNamed)
-import Text.Megaparsec (errorBundlePretty)
 
 import Cverity.Syntax.AST.Declaration (Declaration (Declaration))
 import Cverity.Syntax.AST.Expression (Expression (IdentifierExpression, Literal))
@@ -26,7 +27,10 @@ import Cverity.Syntax.AST.Expression.Literal
 import Cverity.Syntax.AST.Statement (Statement (..))
 import Cverity.Syntax.AST.Statement.Block (Block (Block), BlockItem (..))
 import Cverity.Syntax.AST.Statement.Label (Label (..), LabelName (LabelName), SwitchLabel (..))
-import Cverity.Syntax.AST.TypeName.Specifiers (TypeSpecifier (IntSpecifier))
+import Cverity.Syntax.AST.TypeName.Specifiers
+    ( SpecifierQualifierList (SpecifierQualifierList)
+    , TypeSpecifier (IntSpecifier)
+    )
 import Cverity.Syntax.AST.TypeName.TypeShapes (TypeShape (TypeNameSlot))
 import Cverity.Syntax.Parser (parse)
 import Cverity.Syntax.Parser.Statement (statement)
@@ -55,7 +59,10 @@ emptyStatement :: Statement
 emptyStatement = ExpressionStatement Nothing
 
 intDeclaration :: Text -> Declaration
-intDeclaration spelling = Declaration [] (IntSpecifier :| []) ((TypeNameSlot (Identifier spelling), Nothing) :| [])
+intDeclaration spelling =
+    Declaration
+        (SpecifierQualifierList [] (IntSpecifier :| []))
+        (Just ((TypeNameSlot (Identifier spelling), Nothing) :| []))
 
 blocksAndLabels :: Property
 blocksAndLabels = withTests 1 $ property $ do

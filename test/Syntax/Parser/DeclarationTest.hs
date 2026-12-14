@@ -58,7 +58,8 @@ rejectParse parser source = do
         Left _ -> return ()
         Right actual -> annotate (show actual) >> failure
 
-checkDeclarator :: Text -> TypeShape Expression Identifier -> PropertyT IO ()
+checkDeclarator
+    :: Text -> TypeShape (SpecifierQualifierList Expression) Expression Identifier -> PropertyT IO ()
 checkDeclarator = checkParse declarator
 
 decimal :: Integer -> Expression
@@ -102,8 +103,11 @@ arrayBounds = withTests 1 $ property $ do
 
 functionParameterOrder :: Property
 functionParameterOrder = withTests 1 $ property $ do
-    let first = Parameter [] (IntSpecifier :| []) (NamedParameter (TypeNameSlot (Identifier "count")))
-    let second = Parameter [] (CharSpecifier :| []) (UnnamedParameter Nothing)
+    let first =
+            Parameter
+                (SpecifierQualifierList [] (IntSpecifier :| []))
+                (NamedParameter (TypeNameSlot (Identifier "count")))
+    let second = Parameter (SpecifierQualifierList [] (CharSpecifier :| [])) (UnnamedParameter Nothing)
     let function parameters = Function (FunctionShape (TypeNameSlot (Identifier "f")) parameters)
     checkDeclarator "f()" (function (FixedParameters []))
     checkDeclarator "f(...)" (function (VariadicParameters []))
@@ -115,9 +119,9 @@ abstractParameters = withTests 1 $ property $ do
     let pointer base = Pointer (PointerShape (PointerLayer [] :| []) base)
     let hole = TypeNameSlot ()
     let array = Array (ArrayShape (pointer hole) [] (ExpressionBound (decimal 3)))
-    let named = Parameter [] (IntSpecifier :| []) (NamedParameter (TypeNameSlot (Identifier "n")))
+    let named = Parameter (SpecifierQualifierList [] (IntSpecifier :| [])) (NamedParameter (TypeNameSlot (Identifier "n")))
     let callback = Function (FunctionShape (pointer hole) (FixedParameters [named]))
-    let unnamed base = Parameter [] (IntSpecifier :| []) (UnnamedParameter (Just base))
+    let unnamed base = Parameter (SpecifierQualifierList [] (IntSpecifier :| [])) (UnnamedParameter (Just base))
     let function = FunctionShape (TypeNameSlot (Identifier "f"))
     checkParse abstractTypeShape "*" (pointer hole)
     checkParse abstractTypeShape "[*]" (Array (ArrayShape hole [] UnspecifiedVariableBound))
@@ -128,7 +132,7 @@ abstractParameters = withTests 1 $ property $ do
         Function
             ( FunctionShape
                 (pointer (TypeNameSlot (Identifier "fp")))
-                (FixedParameters [Parameter [] (IntSpecifier :| []) (UnnamedParameter Nothing)])
+                (FixedParameters [Parameter (SpecifierQualifierList [] (IntSpecifier :| [])) (UnnamedParameter Nothing)])
             )
 
 malformedDeclarators :: Property
@@ -148,8 +152,14 @@ declarationInitializers = withTests 1 $ property $ do
                    , (name "r", Just (ExpressionInitializer values))
                    ]
     checkParse declaration "const int *p, q = 1, r = (2, 3);" $
-        Declaration [ConstQualifier] (IntSpecifier :| []) declarators
+        Declaration (SpecifierQualifierList [ConstQualifier] (IntSpecifier :| [])) (Just declarators)
+    let width = OperatorExpression (BinaryApplication Add (decimal 8) (decimal 9))
+    checkParse declaration "unsigned _BitInt(8 + 9) x;" $
+        Declaration
+            (SpecifierQualifierList [] (UnsignedSpecifier :| [BitIntSpecifier width]))
+            (Just ((name "x", Nothing) :| []))
     traverse_ (rejectParse declaration) ["int x", "int x,;", "int x =;", "int int x;"]
+    traverse_ (rejectParse declaration) ["_BitInt x;", "_BitInt() x;", "_BitInt(8, 9) x;"]
 
 bracedInitializers :: Property
 bracedInitializers = withTests 1 $ property $ do
@@ -157,10 +167,10 @@ bracedInitializers = withTests 1 $ property $ do
     let array = Array (ArrayShape (name "a") [] OmittedBound)
     let value = ExpressionInitializer . decimal
     let braced = BracedInitializer . InitializerList
-    let declarationWith entry = Declaration [] (IntSpecifier :| []) ((array, Just entry) :| [])
+    let declarationWith entry = Declaration (SpecifierQualifierList [] (IntSpecifier :| [])) (Just ((array, Just entry) :| []))
     let sizedArray = Array (ArrayShape (name "a") [] (ExpressionBound (decimal 4)))
     checkParse declaration "int a[4] = {};" $
-        Declaration [] (IntSpecifier :| []) ((sizedArray, Just (braced [])) :| [])
+        Declaration (SpecifierQualifierList [] (IntSpecifier :| [])) (Just ((sizedArray, Just (braced [])) :| []))
     checkParse declaration "int a[] = {1, 2};" $
         declarationWith (braced [([], value 1), ([], value 2)])
     checkParse declaration "int a<: :> = <% {1,}, [2].field = 7, %>;" $
@@ -179,7 +189,9 @@ designatedInitializers = withTests 1 $ property $ do
     let value = OperatorExpression (AssignmentApplication Assign (name "x") (decimal 7))
     let entry = ([ArrayDesignator index], ExpressionInitializer value)
     checkParse declaration "int a[] = {[1 + 2] = x = 7};" $
-        Declaration [] (IntSpecifier :| []) ((array, Just (BracedInitializer (InitializerList [entry]))) :| [])
+        Declaration
+            (SpecifierQualifierList [] (IntSpecifier :| []))
+            (Just ((array, Just (BracedInitializer (InitializerList [entry]))) :| []))
     traverse_
         (rejectParse declaration)
         ["int a[] = {[2] 7};", "int a[] = {[i = 2] = 7};", "int a[] = {[1, 2] = 7};", "int a[] = {[2] = };"]
@@ -188,9 +200,9 @@ functionDeclarations :: Property
 functionDeclarations = withTests 1 $ property $ do
     let name = TypeNameSlot . Identifier
     let pointer = Pointer . PointerShape (PointerLayer [] :| [])
-    let parameter = Parameter [] (IntSpecifier :| []) (NamedParameter (name "n"))
+    let parameter = Parameter (SpecifierQualifierList [] (IntSpecifier :| [])) (NamedParameter (name "n"))
     let function base = Function (FunctionShape base (FixedParameters [parameter]))
-    let intDeclaration entry = Declaration [] (IntSpecifier :| []) (entry :| [])
+    let intDeclaration entry = Declaration (SpecifierQualifierList [] (IntSpecifier :| [])) (Just (entry :| []))
     checkParse declaration "int f(int n);" $
         intDeclaration (function (name "f"), Nothing)
     checkParse declaration "int *f(int n);" $
@@ -212,8 +224,63 @@ multipleDeclarators = withTests 1 $ property $ do
                    , (name "x", Just (ExpressionInitializer (decimal 7)))
                    ]
     checkParse declaration "const int a[3], *volatile p = nullptr, f(), x = 7;" $
-        Declaration [ConstQualifier] (IntSpecifier :| []) declarators
+        Declaration (SpecifierQualifierList [ConstQualifier] (IntSpecifier :| [])) (Just declarators)
     traverse_ (rejectParse declaration) ["int ,x;", "int x,,y;", "int x, *;", "int f(), a[3],;"]
+
+aggregateDeclarations :: Property
+aggregateDeclarations = withTests 1 $ property $ do
+    let name = TypeNameSlot . Identifier
+    let specifier value = SpecifierQualifierList [] (value :| [])
+    let int = specifier IntSpecifier
+    let ordinary field = FieldGroup int (Just (NamedField (name field) :| []))
+    let bits = BitField (Just (name "flags")) (decimal 3)
+    let unnamedBits = BitField Nothing (decimal 1)
+    let bitFields = FieldGroup (specifier UnsignedSpecifier) (Just (bits :| [unnamedBits]))
+    let anonymous = UnionSpecifier (StructOrUnionDefinition Nothing (ordinary "x" :| []))
+    let anonymousMember = FieldGroup (specifier anonymous) Nothing
+    let body = anonymousMember :| [bitFields]
+    let record = StructSpecifier (StructOrUnionDefinition (Just (Identifier "S")) body)
+    checkParse declaration "struct S { union { int x; }; unsigned flags : 3, : 1; } value;" $
+        Declaration (specifier record) (Just ((name "value", Nothing) :| []))
+    checkParse declaration "struct S;" $
+        Declaration (specifier (StructSpecifier (StructOrUnionReference (Identifier "S")))) Nothing
+    checkParse declaration "union U;" $
+        Declaration (specifier (UnionSpecifier (StructOrUnionReference (Identifier "U")))) Nothing
+    let returnType = specifier (StructSpecifier (StructOrUnionReference (Identifier "T")))
+    let argumentType = specifier (StructSpecifier (StructOrUnionReference (Identifier "U")))
+    let arguments = FixedParameters [Parameter argumentType (UnnamedParameter Nothing)]
+    let pointer = Pointer (PointerShape (PointerLayer [] :| []) (name "callback"))
+    let callback = FieldGroup returnType (Just (NamedField (Function (FunctionShape pointer arguments)) :| []))
+    let callbackRecord = StructSpecifier (StructOrUnionDefinition (Just (Identifier "S")) (callback :| []))
+    checkParse declaration "struct S { struct T (*callback)(struct U); };" $
+        Declaration (specifier callbackRecord) Nothing
+    traverse_
+        (rejectParse declaration)
+        ["int;", "struct;", "struct S {};", "struct S { int; };", "union U { int x = 1; };"]
+
+enumerationDeclarations :: Property
+enumerationDeclarations = withTests 1 $ property $ do
+    let tag = Identifier "E"
+    let underlying = SpecifierQualifierList [] (UnsignedSpecifier :| [IntSpecifier])
+    let entries = Enumerator (Identifier "A") Nothing :| [Enumerator (Identifier "B") (Just (decimal 4))]
+    checkParse declaration "enum { A };" $
+        Declaration
+            ( SpecifierQualifierList
+                []
+                (EnumSpecifier (EnumDefinition Nothing Nothing (Enumerator (Identifier "A") Nothing :| [])) :| [])
+            )
+            Nothing
+    checkParse declaration "enum E : unsigned int { A, B = 4, };" $
+        Declaration
+            (SpecifierQualifierList [] (EnumSpecifier (EnumDefinition (Just tag) (Just underlying) entries) :| []))
+            Nothing
+    checkParse declaration "enum E : unsigned int;" $
+        Declaration (SpecifierQualifierList [] (EnumSpecifier (EnumForwardDeclaration tag underlying) :| [])) Nothing
+    checkParse declaration "enum E value;" $
+        Declaration
+            (SpecifierQualifierList [] (EnumSpecifier (EnumReference tag) :| []))
+            (Just ((TypeNameSlot (Identifier "value"), Nothing) :| []))
+    traverse_ (rejectParse declaration) ["enum;", "enum E {};", "enum E { A = };", "enum E { A,, B };"]
 
 tests :: TestTree
 tests =
@@ -236,5 +303,7 @@ tests =
         , testPropertyNamed "Parses braced initializers" "bracedInitializers" bracedInitializers
         , testPropertyNamed "Parses designated initializers" "designatedInitializers" designatedInitializers
         , testPropertyNamed "Parses function declarations" "functionDeclarations" functionDeclarations
+        , testPropertyNamed "Parses structure and union declarations" "aggregateDeclarations" aggregateDeclarations
+        , testPropertyNamed "Parses enumeration declarations" "enumerationDeclarations" enumerationDeclarations
         , testPropertyNamed "Parses multiple declarators" "multipleDeclarators" multipleDeclarators
         ]

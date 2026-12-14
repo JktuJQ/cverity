@@ -22,7 +22,8 @@ import Cverity.Syntax.AST.TypeName.Qualifiers
     , TypeQualifier (ConstQualifier, RestrictQualifier, VolatileQualifier)
     )
 import Cverity.Syntax.AST.TypeName.Specifiers
-    ( TypeSpecifier (CharSpecifier, IntSpecifier, LongSpecifier, UnsignedSpecifier, VoidSpecifier)
+    ( SpecifierQualifierList (SpecifierQualifierList)
+    , TypeSpecifier (CharSpecifier, IntSpecifier, LongSpecifier, UnsignedSpecifier, VoidSpecifier)
     )
 import Cverity.Syntax.AST.TypeName.TypeShapes
     ( ArrayBound (ExpressionBound)
@@ -53,30 +54,45 @@ rejectTypeName source = do
 
 specifiersAndQualifiers :: Property
 specifiersAndQualifiers = withTests 1 $ property $ do
-    checkTypeName "void" (TypeName [] (VoidSpecifier :| []) Nothing)
+    checkTypeName "void" (TypeName (SpecifierQualifierList [] (VoidSpecifier :| [])) Nothing)
     checkTypeName "unsigned const long long volatile" $
-        TypeName [ConstQualifier, VolatileQualifier] (UnsignedSpecifier :| [LongSpecifier, LongSpecifier]) Nothing
+        TypeName
+            ( SpecifierQualifierList
+                [ConstQualifier, VolatileQualifier]
+                (UnsignedSpecifier :| [LongSpecifier, LongSpecifier])
+            )
+            Nothing
     let layers = PointerLayer [VolatileQualifier] :| [PointerLayer [RestrictQualifier]]
     checkTypeName "const int * volatile * restrict" $
-        TypeName [ConstQualifier] (IntSpecifier :| []) (Just (Pointer (PointerShape layers (TypeNameSlot ()))))
+        TypeName
+            (SpecifierQualifierList [ConstQualifier] (IntSpecifier :| []))
+            (Just (Pointer (PointerShape layers (TypeNameSlot ()))))
 
 arrayAndPointerShapes :: Property
 arrayAndPointerShapes = withTests 1 $ property $ do
     let hole = TypeNameSlot ()
     let pointer = Pointer . PointerShape (PointerLayer [] :| [])
     let array base = Array (ArrayShape base [] (ExpressionBound (IdentifierExpression (Identifier "n"))))
-    let intWith shape = TypeName [] (IntSpecifier :| []) (Just shape)
+    let intWith shape = TypeName (SpecifierQualifierList [] (IntSpecifier :| [])) (Just shape)
     checkTypeName "int *[n]" (intWith (pointer (array hole)))
     checkTypeName "int (*)[n]" (intWith (array (pointer hole)))
 
 functionShapes :: Property
 functionShapes = withTests 1 $ property $ do
-    let named = Parameter [] (IntSpecifier :| []) (NamedParameter (TypeNameSlot (Identifier "count")))
+    let named =
+            Parameter
+                (SpecifierQualifierList [] (IntSpecifier :| []))
+                (NamedParameter (TypeNameSlot (Identifier "count")))
     let charPointer = Pointer (PointerShape (PointerLayer [] :| []) (TypeNameSlot ()))
-    let unnamed = Parameter [ConstQualifier] (CharSpecifier :| []) (UnnamedParameter (Just charPointer))
+    let unnamed =
+            Parameter
+                (SpecifierQualifierList [ConstQualifier] (CharSpecifier :| []))
+                (UnnamedParameter (Just charPointer))
     let pointer = Pointer (PointerShape (PointerLayer [] :| []) (TypeNameSlot ()))
     let shape = Function (FunctionShape pointer (VariadicParameters [named, unnamed]))
-    checkTypeName "void (*)(int count, const char *, ...)" (TypeName [] (VoidSpecifier :| []) (Just shape))
+    checkTypeName
+        "void (*)(int count, const char *, ...)"
+        (TypeName (SpecifierQualifierList [] (VoidSpecifier :| [])) (Just shape))
 
 invalidTypeNames :: Property
 invalidTypeNames =

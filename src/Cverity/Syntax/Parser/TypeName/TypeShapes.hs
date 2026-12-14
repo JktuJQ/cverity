@@ -11,6 +11,7 @@ import Text.Megaparsec (try)
 
 import Cverity.Syntax.AST.Expression (Expression)
 import Cverity.Syntax.AST.TypeName.Qualifiers (PointerLayer (PointerLayer), TypeQualifier)
+import Cverity.Syntax.AST.TypeName.Specifiers (SpecifierQualifierList)
 import Cverity.Syntax.AST.TypeName.TypeShapes
     ( ArrayBound (..)
     , ArrayShape (ArrayShape)
@@ -31,12 +32,15 @@ import Cverity.Syntax.Lexer.Punctuator
     , punctuatorSymbol
     )
 import {-# SOURCE #-} Cverity.Syntax.Parser.Expression (expressionWithAssignment)
-import Cverity.Syntax.Parser.TypeName.SpecifierQualifierList (specifierQualifierList, typeQualifier)
+import {-# SOURCE #-} Cverity.Syntax.Parser.TypeName (specifierQualifierList)
+import Cverity.Syntax.Parser.TypeName.SpecifierQualifierList (typeQualifier)
 
 pointerLayer :: Parser PointerLayer
 pointerLayer = PointerLayer <$> (punctuatorSymbol "*" *> many typeQualifier)
 
-pointerShape :: Parser (TypeShape Expression name) -> Parser (TypeShape Expression name)
+pointerShape
+    :: Parser (TypeShape (SpecifierQualifierList Expression) Expression name)
+    -> Parser (TypeShape (SpecifierQualifierList Expression) Expression name)
 pointerShape base = do
     first <- pointerLayer
     rest <- many pointerLayer
@@ -63,21 +67,28 @@ arrayContents allowQualifiedStar = do
         Nothing -> arrayBound (allowQualifiedStar || null qualifiers)
     return (qualifiers, bound)
 
-arraySuffix :: Bool -> Parser (TypeShape Expression name -> TypeShape Expression name)
+arraySuffix
+    :: Bool
+    -> Parser
+        ( TypeShape (SpecifierQualifierList Expression) Expression name
+          -> TypeShape (SpecifierQualifierList Expression) Expression name
+        )
 arraySuffix allowQualifiedStar = do
     (qualifiers, bound) <-
         bracketed SquareBrackets (arrayContents allowQualifiedStar)
     return (\base -> Array (ArrayShape base qualifiers bound))
 
-parameter :: Parser (Parameter Expression)
+parameter :: Parser (Parameter (SpecifierQualifierList Expression) Expression)
 parameter = do
-    (qualifiers, specifiers) <- specifierQualifierList
+    specifiers <- specifierQualifierList
     shape <-
         try (NamedParameter <$> typeShapeWith identifier)
             <|> UnnamedParameter <$> optional abstractTypeShape
-    return (Parameter qualifiers specifiers shape)
+    return (Parameter specifiers shape)
 
-remainingParameters :: [Parameter Expression] -> Parser (FunctionParameters Expression)
+remainingParameters
+    :: [Parameter (SpecifierQualifierList Expression) Expression]
+    -> Parser (FunctionParameters (SpecifierQualifierList Expression) Expression)
 remainingParameters reversed = do
     comma <- optional (punctuatorSymbol ",")
     case comma of
@@ -86,18 +97,22 @@ remainingParameters reversed = do
             (VariadicParameters (reverse reversed) <$ punctuatorSymbol "...")
                 <|> (parameter >>= \next -> remainingParameters (next : reversed))
 
-functionParameters :: Parser (FunctionParameters Expression)
+functionParameters :: Parser (FunctionParameters (SpecifierQualifierList Expression) Expression)
 functionParameters =
     (VariadicParameters [] <$ punctuatorSymbol "...")
         <|> (parameter >>= \first -> remainingParameters [first])
         <|> return (FixedParameters [])
 
-functionSuffix :: Parser (TypeShape Expression name -> TypeShape Expression name)
+functionSuffix
+    :: Parser
+        ( TypeShape (SpecifierQualifierList Expression) Expression name
+          -> TypeShape (SpecifierQualifierList Expression) Expression name
+        )
 functionSuffix = do
     parameters <- bracketed Parentheses functionParameters
     return (\base -> Function (FunctionShape base parameters))
 
-typeShapeWith :: Parser name -> Parser (TypeShape Expression name)
+typeShapeWith :: Parser name -> Parser (TypeShape (SpecifierQualifierList Expression) Expression name)
 typeShapeWith name =
     let direct = do
             base <- (TypeNameSlot <$> name) <|> bracketed Parentheses (typeShapeWith name)
@@ -105,7 +120,7 @@ typeShapeWith name =
             return (foldl' (flip ($)) base suffixes)
      in pointerShape direct <|> direct
 
-abstractTypeShape :: Parser (TypeShape Expression ())
+abstractTypeShape :: Parser (TypeShape (SpecifierQualifierList Expression) Expression ())
 abstractTypeShape =
     let direct = do
             nested <- optional (try (bracketed Parentheses abstractTypeShape))

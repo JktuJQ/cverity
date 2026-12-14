@@ -85,6 +85,7 @@ library cverity-core
                     , Cverity.Syntax.Parser.TypeName
                     , Cverity.Syntax.Parser.TypeName.SpecifierQualifierList
                     , Cverity.Syntax.Parser.TypeName.TypeShapes
+                    , Cverity.Syntax.Parser.TypeName.TypeSpecifier
 
     build-depends:    base >= 4.20 && < 4.22
                     , containers >= 0.7 && < 0.9

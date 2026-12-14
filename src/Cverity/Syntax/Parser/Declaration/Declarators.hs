@@ -7,6 +7,7 @@ import Control.Applicative (optional)
 import Cverity.Syntax.AST.Declaration.Initializer (Initializer)
 import Cverity.Syntax.AST.Expression (Expression)
 import Cverity.Syntax.AST.Expression.Identifier (Identifier)
+import Cverity.Syntax.AST.TypeName.Specifiers (SpecifierQualifierList)
 import Cverity.Syntax.AST.TypeName.TypeShapes (TypeShape)
 import Cverity.Syntax.Common (Parser)
 import Cverity.Syntax.Lexer.Identifier (identifier)
@@ -14,8 +15,9 @@ import Cverity.Syntax.Lexer.Punctuator (punctuatorSymbol)
 import Cverity.Syntax.Parser.Declaration.Initializer (initializer)
 import Cverity.Syntax.Parser.TypeName.TypeShapes (typeShapeWith)
 
-declarator :: Parser (TypeShape Expression Identifier)
+declarator :: Parser (TypeShape (SpecifierQualifierList Expression) Expression Identifier)
 declarator = typeShapeWith identifier
 
-initDeclarator :: Parser (TypeShape Expression Identifier, Maybe (Initializer Expression))
+initDeclarator
+    :: Parser (TypeShape (SpecifierQualifierList Expression) Expression Identifier, Maybe (Initializer Expression))
 initDeclarator = (,) <$> declarator <*> optional (punctuatorSymbol "=" *> initializer)

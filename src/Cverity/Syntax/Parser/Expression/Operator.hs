@@ -182,11 +182,11 @@ binaryOperator level = do
     operator <- operatorFrom (Map.findWithDefault Map.empty level binaryOperators)
     return (\left right -> OperatorExpression (BinaryApplication operator left right))
 
-operatorRow :: OperatorLevel -> [Expr.Operator Parser Expression]
-operatorRow level = [Expr.InfixL (binaryOperator level)]
-
 operatorTable :: [[Expr.Operator Parser Expression]]
-operatorTable = map operatorRow (reverse [LogicalOrLevel .. MultiplicativeLevel])
+operatorTable =
+    [ [Expr.InfixL (binaryOperator level)]
+    | level <- reverse [LogicalOrLevel .. MultiplicativeLevel]
+    ]
 
 conditionalSuffix :: Parser (Expression -> Expression)
 conditionalSuffix = do

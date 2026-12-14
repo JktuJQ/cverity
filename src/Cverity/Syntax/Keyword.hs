@@ -61,7 +61,7 @@ data Keyword
     | KwFalse
     | KwTrue
     | KwNullptr
-    deriving (Bounded, Enum, Eq, Show)
+    deriving (Bounded, Enum, Eq, Ord, Show)
 
 keywordText :: Keyword -> Text
 keywordText KwIf = "if"
