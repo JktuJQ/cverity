@@ -203,11 +203,9 @@ conditionalOperators = withTests 1 $ property $ do
             )
             (name "h")
         )
-    traverse_
-        (\source -> checkExpression source (assignment Assign (binary Add (name "a") (name "b")) (name "c")))
-        ["a + b = c", "(a + b) = c"]
-    checkExpression "a ? b : c = d" (assignment Assign (conditional (name "a") (name "b") (name "c")) (name "d"))
-    traverse_ rejectExpression ["a ? b", "a ?: b"]
+    checkExpression "(a + b) = c" (assignment Assign (binary Add (name "a") (name "b")) (name "c"))
+    checkExpression "*p = c" (assignment Assign (unary Dereference (name "p")) (name "c"))
+    traverse_ rejectExpression ["a ? b", "a ?: b", "a + b = c", "a ? b : c = d", "(int)a = c"]
 
 sizeofExpressions :: Property
 sizeofExpressions = withTests 1 $ property $ do

@@ -45,6 +45,8 @@ library cverity-core
                     , Cverity.Syntax.AST.Expression.Literal
                     , Cverity.Syntax.AST.Expression.MemberAccess
                     , Cverity.Syntax.AST.Expression.Operator
+                    , Cverity.Syntax.AST.ExternalDeclaration
+                    , Cverity.Syntax.AST.ExternalDeclaration.FunctionDefinition
                     , Cverity.Syntax.AST.Statement
                     , Cverity.Syntax.AST.Statement.Block
                     , Cverity.Syntax.AST.Statement.Label
@@ -81,6 +83,7 @@ library cverity-core
                     , Cverity.Syntax.Parser.Expression.Literal
                     , Cverity.Syntax.Parser.Expression.Operator
                     , Cverity.Syntax.Parser.Expression.Primary
+                    , Cverity.Syntax.Parser.ExternalDeclaration
                     , Cverity.Syntax.Parser.Statement
                     , Cverity.Syntax.Parser.TypeName
                     , Cverity.Syntax.Parser.TypeName.SpecifierQualifierList
@@ -112,6 +115,7 @@ test-suite cverity-test
     other-modules:    Syntax.Lexer.LiteralTest
                     , Syntax.Parser.DeclarationTest
                     , Syntax.Parser.ExpressionTest
+                    , Syntax.Parser.ExternalDeclarationTest
                     , Syntax.Parser.StatementTest
                     , Syntax.Parser.TypeNameTest
     type:             exitcode-stdio-1.0

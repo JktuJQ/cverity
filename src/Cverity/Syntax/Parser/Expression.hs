@@ -5,6 +5,7 @@ import Data.List.NonEmpty (NonEmpty ((:|)))
 
 import Control.Monad.Combinators.Expr (makeExprParser)
 import Control.Monad.Combinators.NonEmpty (sepBy1)
+import Text.Megaparsec (try)
 
 import Cverity.Syntax.AST.Expression (Expression (OperatorExpression))
 import Cverity.Syntax.AST.Expression.Operator (BinaryOperator (Comma), Operator (BinaryApplication))
@@ -31,12 +32,12 @@ expressionWithConditional = do
     return (maybe condition ($ condition) suffix)
 
 expressionWithAssignment :: Parser Expression
-expressionWithAssignment = do
-    left <- expressionWithConditional
-    operator <- optional Operator.assignmentOperator
-    case operator of
-        Nothing -> return left
-        Just apply -> apply left <$> expressionWithAssignment
+expressionWithAssignment =
+    ( do
+        (left, apply) <- try ((,) <$> unaryExpression <*> Operator.assignmentOperator)
+        apply left <$> expressionWithAssignment
+    )
+        <|> expressionWithConditional
 
 expression :: Parser Expression
 expression = do

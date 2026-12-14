@@ -18,6 +18,7 @@ import Cverity.Syntax.Parser.TypeName.TypeShapes (typeShapeWith)
 declarator :: Parser (TypeShape (SpecifierQualifierList Expression) Expression Identifier)
 declarator = typeShapeWith identifier
 
-initDeclarator
-    :: Parser (TypeShape (SpecifierQualifierList Expression) Expression Identifier, Maybe (Initializer Expression))
-initDeclarator = (,) <$> declarator <*> optional (punctuatorSymbol "=" *> initializer)
+initDeclaratorWith
+    :: TypeShape (SpecifierQualifierList Expression) Expression Identifier
+    -> Parser (TypeShape (SpecifierQualifierList Expression) Expression Identifier, Maybe (Initializer Expression))
+initDeclaratorWith shape = (shape,) <$> optional (punctuatorSymbol "=" *> initializer)
